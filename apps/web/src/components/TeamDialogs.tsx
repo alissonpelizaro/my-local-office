@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { act, api, closeHire, openDeptModel, openNewDept, selectEmployee, toast, useOffice, useT } from '../store';
 import type { Department, DiscoveredRepo, Employee } from '../types';
 import { ModelSelect, ProviderSelect } from './EmployeeSettings';
+import { FolderInput } from './FolderPicker';
 import { Icon, type IconName } from './icons';
 import { Button, ConfirmButton, cx, Field, Input, Modal, Select, Textarea } from './ui';
 
@@ -134,10 +135,7 @@ export function HireDialog() {
         {kind === 'repo' ? (
           <div key="repo" className="grid animate-fade-in gap-4">
             <Field label={t.hire.repoPath} hint={t.hire.repoPathHint}>
-              <div className="relative">
-                <Icon name="folder" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                <Input autoFocus className="pl-9 font-mono" placeholder="~/projects/my-repo" value={repoPath} onChange={(ev) => setRepoPath(ev.target.value)} />
-              </div>
+              <FolderInput autoFocus placeholder="~/projects/my-repo" start={root} value={repoPath} onChange={setRepoPath} />
             </Field>
             <div className="grid gap-1.5">
               <span className="text-xs text-zinc-500">

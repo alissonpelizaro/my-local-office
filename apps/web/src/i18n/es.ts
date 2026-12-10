@@ -428,6 +428,17 @@ export const es: Dict = {
     deptModelTitle: 'Cambiar el modelo de todo el departamento',
     noEmployees: 'Todavía no hay nadie aquí.',
   },
+  folders: {
+    choose: 'Elegir directorio',
+    nativeTitle: 'Elige una carpeta',
+    browseTitle: 'Elegir carpeta',
+    browseHint: 'Carpetas de la máquina donde corre la oficina. El selector del sistema solo se abre cuando estás en ella.',
+    up: 'Carpeta superior',
+    home: 'Carpeta personal',
+    empty: 'No hay carpetas aquí.',
+    reposHere: (n) => (n ? plural(n, '1 repositorio git aquí', '# repositorios git aquí') : 'Ningún repositorio git aquí'),
+    useThis: 'Usar esta carpeta',
+  },
   import: {
     title: 'Importar repositorios',
     description: 'Busca repositorios git en una carpeta, sugiere el departamento por la organización del remote y une los clones del mismo remote.',

@@ -1,13 +1,11 @@
 // Importação em lote: lista os repos git de uma pasta, sugere departamento e contrata os escolhidos.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { all, type Department, type Employee, get } from './db.ts';
+import { expand } from './folders.ts';
 import { git } from './git.ts';
 import { msg } from './i18n.ts';
 import { createDepartment, createEmployee, HttpError } from './office.ts';
-
-const expand = (p: string) => p.replace(/^~(?=\/|$)/, os.homedir());
 
 // git@github.com:org/repo.git, https://github.com/org/repo(.git)
 export function parseRemote(url: string | null) {

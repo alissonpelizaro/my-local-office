@@ -6,6 +6,7 @@ import type { AppInfo, Department, DiscoveredRepo, Employee, Provider, Settings,
 import { testWebAlert, webAlerts } from '../alerts';
 import { EffortSelect, ModelSelect, ModelsStatus, ProviderSelect } from './EmployeeSettings';
 import { EmployeeSettings } from './EmployeeSettings';
+import { FolderInput } from './FolderPicker';
 import { Icon, type IconName } from './icons';
 import { Avatar, Button, Card, Chip, ConfirmButton, cx, Empty, Field, Input, Saved, Segmented, Select, SettingRow, Skeleton, Spinner, Stepper, Switch } from './ui';
 
@@ -260,16 +261,13 @@ export function RepoImporter({ onHired, preferExisting }: { onHired?: () => void
   return (
     <div>
       <form
-        className="flex gap-2"
+        className="flex flex-wrap gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           scan();
         }}
       >
-        <div className="relative flex-1">
-          <Icon name="folder" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <Input placeholder={settings.importRoot} value={root} onChange={(e) => setRoot(e.target.value)} className="pl-9 font-mono" />
-        </div>
+        <FolderInput className="flex-1" placeholder={settings.importRoot} start={settings.importRoot} value={root} onChange={setRoot} onPicked={(dir) => scan(dir)} />
         <Button type="submit" icon="search" busy={busy && !repos}>
           {t.import.search}
         </Button>

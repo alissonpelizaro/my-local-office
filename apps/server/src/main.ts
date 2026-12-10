@@ -5,9 +5,10 @@ import path from 'node:path';
 import { countTokens, proxyMessages } from './bridge.js';
 import { eventsAfter, eventsOfTask, publish, subscribe } from './bus.ts';
 import * as chat from './chat.ts';
-import { access, createToken, deleteToken, listTokens, sessionCookie, startTunnel, stopTunnel, tunnelInfo } from './access.ts';
+import { access, createToken, isLocal, deleteToken, listTokens, sessionCookie, startTunnel, stopTunnel, tunnelInfo } from './access.ts';
 import { HOST, PORT } from './config.ts';
 import { get, type Provider, UPLOADS } from './db.ts';
+import { listDirs, pickFolder } from './folders.ts';
 import { discover, importRepos } from './importer.ts';
 import { handleMcp } from './mcp.ts';
 import { models, refreshModels } from './models.ts';
@@ -148,6 +149,7 @@ const routes: [string, RegExp, Handler][] = [
   ['PATCH', /^\/api\/providers\/(\d+)$/, (b, [id]) => office.saveProvider({ ...b, id: Number(id) })],
   ['DELETE', /^\/api\/providers\/(\d+)$/, (_, [id]) => office.deleteProvider(Number(id))],
   ['GET', /^\/api\/discover$/, (_, __, url) => discover(url.searchParams.get('root') || settings().importRoot)],
+  ['GET', /^\/api\/dirs$/, (_, __, url) => listDirs(url.searchParams.get('path') || settings().importRoot)],
   ['POST', /^\/api\/import$/, (b) => importRepos(b.items)],
   ['POST', /^\/api\/employees$/, (b) => office.createEmployee(b)],
   ['PATCH', /^\/api\/employees\/(\d+)$/, (b, [id]) => office.updateEmployee(Number(id), b)],
@@ -203,6 +205,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/mcp') return req.method === 'POST' ? await handleMcp(req, res, await readJson(req, 16e6)) : send(res, 405, { error: 'use POST' });
     const b = req.method === 'POST' && p.match(/^\/bridge\/(\d+)\/v1\/messages(\/count_tokens)?$/);
     if (b) return await bridge(req, res, Number(b[1]), Boolean(b[2]));
+    // O diálogo nativo abre nesta máquina: só para quem está nela (fora disso a UI usa o navegador de pastas).
+    if (req.method === 'POST' && p === '/api/pick-folder') return send(res, 200, await pickFolder(await readJson(req), isLocal({ remote: req.socket.remoteAddress, host })));
     if (req.method === 'POST' && p === '/api/uploads') return send(res, 200, await upload(req, url.searchParams.get('name') ?? ''));
     const u = req.method === 'GET' && p.match(/^\/api\/uploads\/(\w[\w.-]*)$/);
     if (u) return fs.existsSync(path.join(UPLOADS, u[1])) ? serveFile(res, path.join(UPLOADS, u[1])) : send(res, 404, { error: 'not found' });
