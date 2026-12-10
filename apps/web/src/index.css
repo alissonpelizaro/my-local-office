@@ -106,6 +106,26 @@ body,
   }
 }
 
+/* Base dos campos (Input, Textarea, Select). Fica em @layer components para que utilitários passados via className
+   (h-8 py-1, w-64, pl-9...) sobrescrevam: entre utilitários quem vence é a ordem no CSS gerado, não a ordem das classes. */
+@layer components {
+  .field {
+    width: 100%;
+    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+  }
+
+  /* <select> sem a aparência nativa: no WebKitGTK (app desktop no Linux) o tema do sistema ignora fundo e cor do
+     campo, e o texto some ou destoa do resto do formulário. A seta vira um background. */
+  .select-field {
+    appearance: none;
+    padding-right: calc(var(--spacing) * 8);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 1rem;
+  }
+}
+
 /* ---------- diálogos nativos (modal e gaveta) ---------- */
 
 dialog {

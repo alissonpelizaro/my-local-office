@@ -192,7 +192,7 @@ export function NewTaskForm({ employeeId, task, onDone }: { employeeId?: number;
                 <select
                   value={unit}
                   onChange={(e) => setUnit(Number(e.target.value))}
-                  className="h-8 cursor-pointer rounded-lg border border-zinc-200 bg-white px-2 text-sm text-zinc-900 shadow-xs outline-none focus:border-blue-500 dark:border-zinc-700/80 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="select-field h-8 cursor-pointer rounded-lg border border-zinc-200 bg-white pr-7 pl-2 text-sm text-zinc-900 shadow-xs outline-none focus:border-blue-500 dark:border-zinc-700/80 dark:bg-zinc-900 dark:text-zinc-100"
                 >
                   {UNITS.map((u) => (
                     <option key={u.value} value={u.value}>
