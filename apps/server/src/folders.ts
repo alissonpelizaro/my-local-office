@@ -9,6 +9,8 @@ import { msg } from './i18n.ts';
 import { HttpError } from './office.ts';
 
 export const expand = (p: string) => p.replace(/^~(?=\/|\\|$)/, os.homedir());
+// O inverso, para mostrar: /home/me/Projects → ~/Projects (contratar e importar expandem o ~ de volta).
+export const collapse = (p: string, home = os.homedir()) => (p === home ? '~' : p.startsWith(home + path.sep) ? `~${p.slice(home.length)}` : p);
 
 type Env = Record<string, string | undefined>;
 type Command = { cmd: string; args: string[]; env?: Env; cancelled: (code: number | null, stderr: string) => boolean };
@@ -80,7 +82,7 @@ function run({ cmd, args, env, cancelled }: Command): Promise<PickResult> {
     child.on('error', () => resolve({ status: 'unavailable' }));
     child.on('close', (code) => {
       const picked = out.trim().replace(/(.)[/\\]+$/, '$1');
-      if (code === 0) return resolve(picked ? { status: 'picked', path: picked } : { status: 'cancelled' });
+      if (code === 0) return resolve(picked ? { status: 'picked', path: collapse(picked) } : { status: 'cancelled' });
       resolve(cancelled(code, err) ? { status: 'cancelled' } : { status: 'unavailable' });
     });
   });

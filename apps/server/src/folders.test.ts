@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 process.env.OFFICE_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-'));
-const { listDirs, pickerCommand, pickFolder } = await import('./folders.ts');
+const { collapse, listDirs, pickerCommand, pickFolder } = await import('./folders.ts');
 const { isLocal } = await import('./access.ts');
 
 test('macOS: osascript recebe título e pasta por argv, sem interpolar no script', () => {
@@ -33,6 +33,13 @@ test('Windows: título e pasta inicial por variável de ambiente', () => {
   const c = pickerCommand('win32', 'C:\\src', 'Pick')!;
   assert.equal(c.cmd, 'powershell.exe');
   assert.deepEqual(c.env, { MLO_PICK_TITLE: 'Pick', MLO_PICK_START: 'C:\\src' });
+});
+
+test('collapse troca a pasta pessoal por ~, sem pegar quem só começa igual', () => {
+  assert.equal(collapse('/home/me/Projects', '/home/me'), '~/Projects');
+  assert.equal(collapse('/home/me', '/home/me'), '~');
+  assert.equal(collapse('/home/me2/Projects', '/home/me'), '/home/me2/Projects');
+  assert.equal(collapse('/opt/repo', '/home/me'), '/opt/repo');
 });
 
 test('quem não está nesta máquina não abre diálogo nativo', async () => {

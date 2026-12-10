@@ -98,7 +98,8 @@ function FolderBrowser({ open, start, onClose, onPick }: { open: boolean; start:
     go(start, true);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shown = list?.path.startsWith(list.home) ? `~${list.path.slice(list.home.length)}` : list?.path;
+  // /home/me/Projects → ~/Projects, no caminho mostrado e no que vai para o campo.
+  const shown = list && (list.path === list.home ? '~' : list.path.startsWith(`${list.home}/`) ? `~${list.path.slice(list.home.length)}` : list.path);
   const repos = list?.dirs.filter((d) => d.git).length ?? 0;
 
   return (
@@ -153,7 +154,7 @@ function FolderBrowser({ open, start, onClose, onPick }: { open: boolean; start:
             <Button type="button" variant="ghost" onClick={onClose}>
               {t.common.cancel}
             </Button>
-            <Button type="button" variant="primary" icon="check" disabled={!list} onClick={() => list && onPick(list.path)}>
+            <Button type="button" variant="primary" icon="check" disabled={!list} onClick={() => shown && onPick(shown)}>
               {t.folders.useThis}
             </Button>
           </div>
