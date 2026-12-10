@@ -18,12 +18,15 @@ export const sessionCookie = (token: string) => `office_session=${hash(token)}; 
 
 type Req = { remote?: string; host?: string; origin?: string; cookie?: string; token?: string | null };
 
+// Quem clicou está nesta máquina (não pela rede nem por túnel): pode abrir janelas nativas, como o seletor de pasta.
+export const isLocal = (r: Pick<Req, 'remote' | 'host'>) => LOOPBACK.has(r.remote ?? '') && LOCAL_HOSTS.has(r.host ?? '');
+
 // Este servidor executa agentes na máquina. Loopback: só a própria origem (barra DNS rebinding e CSRF).
 // Rede (OFFICE_HOST) ou túnel/proxy no loopback com Host externo (ngrok, cloudflared): exige um token
 // (Configurações → Acesso, ou OFFICE_TOKEN), que entra uma vez por `/?token=` e vira cookie SameSite=Strict. Sem token, só loopback.
 export function access(r: Req): 'ok' | 'login' | 'forbidden' | 'unauthorized' {
   const origin = r.origin?.replace(/^https?:\/\//, '');
-  if (LOOPBACK.has(r.remote ?? '') && LOCAL_HOSTS.has(r.host ?? '')) return !origin || LOCAL_HOSTS.has(origin) ? 'ok' : 'forbidden';
+  if (isLocal(r)) return !origin || LOCAL_HOSTS.has(origin) ? 'ok' : 'forbidden';
   if (!hasTokens() || (origin && origin !== r.host)) return 'forbidden';
   const session = r.cookie?.match(/(?:^|;\s*)office_session=([0-9a-f]{64})/)?.[1];
   if (session && known(session)) return 'ok';

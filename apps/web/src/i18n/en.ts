@@ -429,6 +429,17 @@ export const en = {
     deptModelTitle: 'Change the model of the whole department',
     noEmployees: 'Nobody here yet.',
   },
+  folders: {
+    choose: 'Choose folder',
+    nativeTitle: 'Choose a folder',
+    browseTitle: 'Choose a folder',
+    browseHint: 'Folders on the machine running the office. The system picker only opens when you are on that machine.',
+    up: 'Parent folder',
+    home: 'Home folder',
+    empty: 'No folders in here.',
+    reposHere: (n: number) => (n ? `${n} git ${n === 1 ? 'repository' : 'repositories'} here` : 'No git repositories here'),
+    useThis: 'Use this folder',
+  },
   import: {
     title: 'Import repositories',
     description: 'Finds git repositories in a folder, suggests the department from the remote organization and merges clones of the same remote.',

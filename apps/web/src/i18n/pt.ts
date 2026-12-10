@@ -428,6 +428,17 @@ export const pt: Dict = {
     deptModelTitle: 'Trocar o modelo do departamento inteiro',
     noEmployees: 'Ninguém aqui ainda.',
   },
+  folders: {
+    choose: 'Escolher diretório',
+    nativeTitle: 'Escolha uma pasta',
+    browseTitle: 'Escolher pasta',
+    browseHint: 'Pastas da máquina onde o escritório roda. O seletor do sistema só abre quando você está nela.',
+    up: 'Pasta acima',
+    home: 'Pasta pessoal',
+    empty: 'Nenhuma pasta aqui.',
+    reposHere: (n) => (n ? plural(n, '1 repositório git aqui', '# repositórios git aqui') : 'Nenhum repositório git aqui'),
+    useThis: 'Usar esta pasta',
+  },
   import: {
     title: 'Importar repositórios',
     description: 'Procura repositórios git numa pasta, sugere o departamento pela organização do remote e junta clones do mesmo remote.',
