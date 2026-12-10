@@ -34,6 +34,27 @@ export const clock = (ts: string | number) => new Date(ts).toLocaleTimeString(lo
 export const shortDate = (ts: string | number, opts: Intl.DateTimeFormatOptions) => new Date(ts).toLocaleDateString(loc(), opts).replace('.', '');
 export const truncate = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
+// Reduz markdown a texto corrido: tira a sintaxe e mantém o conteúdo (para os balões do escritório).
+export function plainText(md: string) {
+  return md
+    .replace(/```[^\n]*\n?/g, '') // cercas de bloco de código
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1') // imagens: fica o alt
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // links: fica o texto
+    .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)/gm, '') // títulos, citações, listas
+    .replace(/^\s*([-*_]\s*){3,}$/gm, '') // linhas horizontais
+    .replace(/^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-*:?\s*$/gm, '') // separador de tabela
+    .replace(/^\s*\|(.*?)\|?\s*$/gm, '$1') // bordas da tabela
+    .replace(/\s*\|\s*/g, ' · ') // células de tabela
+    .replace(/(\*\*|__)(.+?)\1/g, '$2') // negrito
+    .replace(/(^|[^\w*])\*(?!\s)([^*\n]+?)\*(?!\w)/g, '$1$2') // itálico com *
+    .replace(/(^|[^\w])_(?!\s)([^_\n]+?)_(?!\w)/g, '$1$2') // itálico com _ (preserva snake_case)
+    .replace(/~~(.+?)~~/g, '$1') // tachado
+    .replace(/`([^`\n]+)`/g, '$1') // código inline
+    .replace(/<\/?[a-z][^>]*>/gi, '') // tags HTML
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function ago(ts: string) {
   const t = tr().time;
   const m = Math.round((Date.now() - Date.parse(ts)) / 60_000);
