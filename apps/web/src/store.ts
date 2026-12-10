@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { webAlert } from './alerts';
 import { DICTS, isLang, type Lang } from './i18n';
-import type { ChatTarget, Models, OfficeEvent, OfficeState, Task } from './types';
+import type { ChatTarget, Employee, Models, OfficeEvent, OfficeState, Task } from './types';
 
 export async function api<T = unknown>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, {
@@ -51,6 +51,15 @@ const storedLang = ((): Lang => {
   return isLang(l) ? l : 'en';
 })();
 document.documentElement.lang = storedLang;
+// Grupos recolhidos no painel do escritório: preferência desta tela, não vai para o servidor.
+const storedCollapsed = ((): string[] => {
+  try {
+    const v: unknown = JSON.parse(stored('collapsedGroups') ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+})();
 
 type Store = {
   state: OfficeState;
@@ -80,6 +89,7 @@ type Store = {
   palette: boolean;
   taskView: TaskView | null; // null: escolhe pela situação ao abrir
   configSection: ConfigSection | null;
+  collapsedGroups: string[]; // 'favorites' ou 'dept:<id>'
 };
 
 const EMPTY: OfficeState = {
@@ -139,6 +149,7 @@ export const useOffice = create<Store>(() => ({
   palette: false,
   taskView: null,
   configSection: null,
+  collapsedGroups: storedCollapsed,
 }));
 const set = useOffice.setState;
 const get = useOffice.getState;
@@ -160,6 +171,18 @@ export const openHire = (departmentId?: number) => set({ hire: { departmentId },
 export const closeHire = () => set({ hire: null });
 export const openNewDept = (newDept = true) => set({ newDept, palette: false });
 export const openDeptModel = (deptModel: number | null) => set({ deptModel });
+export function toggleGroup(key: string) {
+  const cur = get().collapsedGroups;
+  const collapsedGroups = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key];
+  store('collapsedGroups', JSON.stringify(collapsedGroups));
+  set({ collapsedGroups });
+}
+// Otimista: a estrela responde na hora; se o servidor recusar, o refresh devolve o valor real.
+export async function toggleFavorite(e: Employee) {
+  const favorite = e.favorite ? 0 : 1;
+  set((s) => ({ state: { ...s.state, employees: s.state.employees.map((x) => (x.id === e.id ? { ...x, favorite } : x)) } }));
+  if ((await act(() => api('PATCH', `/api/employees/${e.id}`, { favorite: !!favorite }))) === undefined) refreshSoon();
+}
 
 // Dicionário do idioma ativo: useT() nos componentes, tr() fora do React (toasts, cena, formatação).
 export const useT = () => DICTS[useOffice((s) => s.lang)];

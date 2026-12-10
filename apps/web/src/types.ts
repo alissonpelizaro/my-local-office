@@ -20,6 +20,7 @@ export type Employee = {
   profile_source: 'auto' | 'manual';
   connectors: number;
   kind: 'repo' | 'intern';
+  favorite: number;
   activity: Activity;
 };
 

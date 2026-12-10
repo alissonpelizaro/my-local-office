@@ -133,6 +133,7 @@ addColumn('providers', 'max_parallel', 'INTEGER NOT NULL DEFAULT 1'); // tasks s
 addColumn('employees', 'connectors', 'INTEGER NOT NULL DEFAULT 0'); // carrega conectores claude.ai e MCPs do usuário/projeto nas tasks
 addColumn('tasks', 'precheck', 'TEXT'); // comando que decide se a task precisa do agente (vazio = nada a fazer)
 addColumn('employees', 'kind', `TEXT NOT NULL DEFAULT 'repo'`); // repo | intern (sem repositório, trabalha numa pasta própria)
+addColumn('employees', 'favorite', 'INTEGER NOT NULL DEFAULT 0'); // fixado na seção Favoritos do painel
 db.exec('CREATE INDEX IF NOT EXISTS tasks_thread ON tasks (thread_id)');
 
 // Tasks anteriores às conversas: continuação do mesmo funcionário herda a conversa da origem.
@@ -178,6 +179,7 @@ export type Employee = {
   profile_commit: string | null;
   connectors: number;
   kind: 'repo' | 'intern';
+  favorite: number;
 };
 export type TaskStatus = 'scheduled' | 'paused' | 'pending_approval' | 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 export type Task = {

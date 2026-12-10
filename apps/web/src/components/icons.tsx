@@ -74,6 +74,7 @@ import {
   Shrink,
   SlidersHorizontal,
   Sparkles,
+  Star,
   Square,
   Sun,
   Terminal,
@@ -90,6 +91,8 @@ import {
 
 export const ICONS = {
   x: X,
+  star: Star,
+  starFilled: Star,
   plus: Plus,
   minus: Minus,
   check: Check,
@@ -178,7 +181,7 @@ export const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-const FILLED = new Set<IconName>(['stop', 'play', 'zap']);
+const FILLED = new Set<IconName>(['stop', 'play', 'zap', 'starFilled']);
 
 export function Icon({ name, className = 'h-4 w-4' }: { name: IconName; className?: string }) {
   const C = ICONS[name];

@@ -167,6 +167,7 @@ type EmployeeInput = {
   maxParallel?: number;
   connectors?: boolean;
   kind?: Employee['kind'];
+  favorite?: boolean;
 };
 
 function hireChecks(b: EmployeeInput, name: string) {
@@ -238,7 +239,7 @@ export function updateEmployee(id: number, b: EmployeeInput) {
   // Ficha editada à mão deixa de ser refeita automaticamente.
   const manual = b.profile !== undefined && b.profile !== e.profile;
   run(
-    'UPDATE employees SET department_id = ?, name = ?, provider_id = ?, model = ?, effort = ?, auto_edit = ?, profile = ?, profile_source = ?, allow_rules = ?, isolation = ?, max_parallel = ?, connectors = ? WHERE id = ?',
+    'UPDATE employees SET department_id = ?, name = ?, provider_id = ?, model = ?, effort = ?, auto_edit = ?, profile = ?, profile_source = ?, allow_rules = ?, isolation = ?, max_parallel = ?, connectors = ?, favorite = ? WHERE id = ?',
     b.departmentId ?? e.department_id,
     b.name?.trim() || e.name,
     b.providerId === undefined ? e.provider_id : b.providerId,
@@ -251,6 +252,7 @@ export function updateEmployee(id: number, b: EmployeeInput) {
     b.isolation ?? e.isolation,
     b.maxParallel === undefined ? e.max_parallel : Math.min(5, Math.max(1, Math.trunc(b.maxParallel))),
     b.connectors === undefined ? e.connectors : b.connectors ? 1 : 0,
+    b.favorite === undefined ? e.favorite : b.favorite ? 1 : 0,
     id,
   );
   if (b.providerId !== undefined && b.providerId !== e.provider_id) retryOnboard(e);

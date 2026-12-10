@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { ACTIVITY_ICON } from '../format';
 import { OfficeCanvas, officeView } from '../office/OfficeCanvas';
-import { openHire, openNewTask, openSetup, selectEmployee, setInbox, setOfficeReady, stopReplay, useOffice, useT } from '../store';
+import { openHire, openNewTask, openSetup, selectEmployee, setInbox, setOfficeReady, stopReplay, toggleGroup, useOffice, useT } from '../store';
+import type { Employee } from '../types';
 import { EmployeePanel } from './EmployeePanel';
 import { EventLog } from './EventLog';
+import { FavoriteButton } from './FavoriteButton';
 import { Icon } from './icons';
 import { Avatar, Button, Card, cx, Dot } from './ui';
 
@@ -96,6 +98,8 @@ function Overview() {
   const events = useOffice((s) => s.events);
   const recent = useMemo(() => events.slice(-150), [events]);
   const running = tasks.filter((t) => t.status === 'running').length;
+  const favorites = employees.filter((e) => e.favorite);
+  const deptOf = useMemo(() => new Map(departments.map((d) => [d.id, d])), [departments]);
 
   return (
     <div className="grid gap-5">
@@ -107,56 +111,49 @@ function Overview() {
         </button>
       </div>
 
+      {departments.length > 0 && (
+        <Group id="favorites" title={t.office.favorites} badge={<Icon name="starFilled" className="h-3.5 w-3.5 text-amber-500" />} team={favorites}>
+          {!favorites.length && (
+            <p className="flex items-center gap-1.5 rounded-xl border border-dashed border-zinc-300 p-2.5 text-xs text-zinc-500 dark:border-zinc-700">
+              <Icon name="star" className="h-3.5 w-3.5" /> {t.office.favoritesEmpty}
+            </p>
+          )}
+          {favorites.map((e) => {
+            const d = deptOf.get(e.department_id);
+            return <EmployeeRow key={e.id} e={e} color={d?.color ?? '#999'} department={d?.name} />;
+          })}
+        </Group>
+      )}
+
       {departments.map((d) => {
         const team = employees.filter((e) => e.department_id === d.id);
         return (
-          <div key={d.id}>
-            <h3 className="group/dept mb-2 flex items-center gap-2 text-sm font-semibold">
-              <Dot color={d.color} /> {d.name}
-              <span className="text-xs font-normal text-zinc-400">{team.length}</span>
+          <Group
+            key={d.id}
+            id={`dept:${d.id}`}
+            title={d.name}
+            badge={<Dot color={d.color} />}
+            team={team}
+            action={
               <button
                 onClick={() => openHire(d.id)}
                 title={t.config.hire}
-                className="ml-auto grid h-6 w-6 place-items-center rounded-md text-zinc-400 opacity-0 transition group-hover/dept:opacity-100 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                aria-label={t.config.hire}
+                className="grid h-6 w-6 place-items-center rounded-md text-zinc-400 opacity-0 transition group-hover/dept:opacity-100 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:opacity-100 pointer-coarse:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
               >
                 <Icon name="userPlus" className="h-3.5 w-3.5" />
               </button>
-            </h3>
+            }
+          >
             {!team.length && (
               <button onClick={() => openHire(d.id)} className="w-full rounded-xl border border-dashed border-zinc-300 p-2.5 text-xs text-zinc-500 transition hover:border-blue-400 hover:text-blue-600 dark:border-zinc-700">
                 {t.config.noEmployees} {t.config.hire}…
               </button>
             )}
-            <div className="grid gap-1.5">
-              {team.map((e) => (
-                <div
-                  key={e.id}
-                  className="group flex items-center gap-2.5 rounded-xl border border-zinc-200/80 p-2 transition hover:-translate-y-px hover:border-zinc-300 hover:shadow-sm dark:border-zinc-800 dark:hover:border-zinc-700"
-                >
-                  <button className="flex min-w-0 flex-1 items-center gap-2.5 text-left" onClick={() => selectEmployee(e.id)}>
-                    <Avatar name={e.name} color={d.color} size="sm" activity={e.activity} />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 truncate text-sm font-medium">
-                        {e.name}
-                        {e.kind === 'intern' && <Icon name="intern" className="h-3.5 w-3.5 text-violet-500" />}
-                      </div>
-                      <div className="flex items-center gap-1 truncate text-xs text-zinc-500">
-                        <Icon name={ACTIVITY_ICON[e.activity]} className="h-3 w-3" /> {t.activity[e.activity]}
-                      </div>
-                    </div>
-                  </button>
-                  <Button
-                    variant="ghost"
-                    size="iconSm"
-                    icon="plus"
-                    title={t.office.newTaskFor(e.name)}
-                    onClick={() => openNewTask(e.id)}
-                    className="opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
+            {team.map((e) => (
+              <EmployeeRow key={e.id} e={e} color={d.color} />
+            ))}
+          </Group>
         );
       })}
 
@@ -164,6 +161,72 @@ function Overview() {
         <h3 className="mb-2 text-xs font-semibold tracking-wide text-zinc-500 uppercase">{t.office.activity}</h3>
         <EventLog events={recent} className="max-h-[42vh]" />
       </div>
+    </div>
+  );
+}
+
+// Seção recolhível do painel; recolhida, ainda avisa quantos estão trabalhando para ninguém sumir de vista.
+function Group({ id, title, badge, team, action, children }: { id: string; title: string; badge: ReactNode; team: Employee[]; action?: ReactNode; children: ReactNode }) {
+  const t = useT();
+  const open = !useOffice((s) => s.collapsedGroups.includes(id));
+  const working = team.filter((e) => e.activity !== 'idle').length;
+  const body = useId();
+  return (
+    <section>
+      <h3 className="group/dept mb-2 flex items-center gap-2 text-sm font-semibold">
+        <button
+          onClick={() => toggleGroup(id)}
+          aria-expanded={open}
+          aria-controls={body}
+          className="-mx-1 flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-0.5 text-left transition hover:text-zinc-950 dark:hover:text-white"
+        >
+          <Icon name="chevronRight" className={cx('h-3.5 w-3.5 text-zinc-400 transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-90')} />
+          {badge}
+          <span className="truncate">{title}</span>
+          <span className="text-xs font-normal text-zinc-400">{team.length}</span>
+          {!open && working > 0 && (
+            <span className="rounded-full border border-blue-200 bg-blue-50 px-2 text-[11px] font-medium text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
+              {t.office.workingCount(working)}
+            </span>
+          )}
+        </button>
+        {action}
+      </h3>
+      {open && (
+        <div id={body} className="grid gap-1.5">
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function EmployeeRow({ e, color, department }: { e: Employee; color: string; department?: string }) {
+  const t = useT();
+  return (
+    <div className="group flex items-center gap-2.5 rounded-xl border border-zinc-200/80 p-2 transition hover:-translate-y-px hover:border-zinc-300 hover:shadow-sm dark:border-zinc-800 dark:hover:border-zinc-700">
+      <button className="flex min-w-0 flex-1 items-center gap-2.5 text-left" onClick={() => selectEmployee(e.id)}>
+        <Avatar name={e.name} color={color} size="sm" activity={e.activity} />
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 truncate text-sm font-medium">
+            {e.name}
+            {e.kind === 'intern' && <Icon name="intern" className="h-3.5 w-3.5 text-violet-500" />}
+          </div>
+          <div className="flex items-center gap-1 truncate text-xs text-zinc-500">
+            <Icon name={ACTIVITY_ICON[e.activity]} className="h-3 w-3" /> {department && <>{department} ·</>} {t.activity[e.activity]}
+          </div>
+        </div>
+      </button>
+      <FavoriteButton e={e} className={cx(!e.favorite && 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100')} />
+      <Button
+        variant="ghost"
+        size="iconSm"
+        icon="plus"
+        title={t.office.newTaskFor(e.name)}
+        aria-label={t.office.newTaskFor(e.name)}
+        onClick={() => openNewTask(e.id)}
+        className="opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+      />
     </div>
   );
 }
