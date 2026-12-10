@@ -49,12 +49,16 @@ export function EmployeePanel({ employeeId }: { employeeId: number }) {
 
       <Segmented value={tab} onChange={setPanelTab} options={TABS.map((id) => ({ value: id, label: t.panel.tabs[id] }))} className="w-full [&>button]:flex-1" size="sm" />
 
-      {tab !== 'chat' &&
-        approvals.map((a) => (
-          <div key={a.id} className="animate-rise">
-            <ApprovalCard approval={a} />
-          </div>
-        ))}
+      {/* Rola por conta própria: várias aprovações numa janela baixa não podem empurrar os botões para fora do painel. */}
+      {tab !== 'chat' && approvals.length > 0 && (
+        <div className="grid max-h-[40%] shrink-0 gap-3 overflow-y-auto pr-1">
+          {approvals.map((a) => (
+            <div key={a.id} className="animate-rise">
+              <ApprovalCard approval={a} />
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="min-h-0 flex-1">
         {tab === 'chat' && <ChatView key={e.id} employee={e} />}

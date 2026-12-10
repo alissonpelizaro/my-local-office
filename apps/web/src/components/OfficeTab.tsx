@@ -168,6 +168,7 @@ function ResizeHandle({ width, onChange }: { width: number; onChange: (width: nu
       aria-orientation="vertical"
       aria-valuenow={width}
       aria-valuemin={PANEL_MIN}
+      aria-valuemax={clampPanel(Infinity, window.innerWidth)}
       tabIndex={0}
       title={t.office.resizeHint}
       aria-label={t.office.resizeHint}
