@@ -99,6 +99,18 @@ if [ "$MODE" = app ]; then
     for _ in $(seq 40); do curl -s -o /dev/null "http://127.0.0.1:$PORT/" || break; sleep 0.25; done
   }
 
+  # Another app may have left an icon-theme.cache in the theme. GTK (GNOME's dock, Alt+Tab, app search) trusts it
+  # while it is not older than the theme folder, and a file added under 256x256/apps does not touch that folder:
+  # the new icon is never looked up and the app shows a generic gear. Rebuild the cache if there is one, otherwise
+  # just bump the folder's mtime.
+  refresh_icon_cache() {
+    if [ -f "$1/icon-theme.cache" ] && command -v gtk-update-icon-cache >/dev/null 2>&1; then
+      gtk-update-icon-cache -q -t -f "$1" 2>/dev/null || touch "$1"
+    else
+      touch "$1"
+    fi
+  }
+
   if [ "$OS" = darwin ]; then
     DEST="${MLO_APP_PATH:-}"
     if [ -z "$DEST" ]; then
@@ -119,10 +131,12 @@ if [ "$MODE" = app ]; then
     stop_app
     mkdir -p "$(dirname "$DEST")"
     mv -f "$TMP/$ASSET" "$DEST"
-    ICONS="$HOME/.local/share/icons/hicolor/256x256/apps"
+    ICON_THEME="$HOME/.local/share/icons/hicolor"
+    ICONS="$ICON_THEME/256x256/apps"
     APPS="$HOME/.local/share/applications"
     mkdir -p "$ICONS" "$APPS"
     if [ -z "$FILE" ]; then (fetch my-local-office.png) && mv -f "$TMP/my-local-office.png" "$ICONS/" || true; fi
+    refresh_icon_cache "$ICON_THEME"
     cat >"$APPS/my-local-office.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application

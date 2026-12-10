@@ -26,7 +26,12 @@ else
     rm -f "$UNIT"
     systemctl --user daemon-reload 2>/dev/null || true
   fi
-  rm -f "${MLO_APP_PATH:-$HOME/.local/bin/my-local-office}" "$HOME/.local/share/applications/my-local-office.desktop" "$HOME/.local/share/icons/hicolor/256x256/apps/my-local-office.png"
+  ICON_THEME="$HOME/.local/share/icons/hicolor"
+  rm -f "${MLO_APP_PATH:-$HOME/.local/bin/my-local-office}" "$HOME/.local/share/applications/my-local-office.desktop" "$ICON_THEME/256x256/apps/my-local-office.png"
+  # Same as install.sh: an icon-theme.cache left by another app must not keep pointing at the removed icon.
+  if [ -f "$ICON_THEME/icon-theme.cache" ] && command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f "$ICON_THEME" 2>/dev/null || true
+  fi
 fi
 
 rm -rf "$MLO_HOME/app" "$MLO_HOME/app.old" "$MLO_HOME/app.new"
