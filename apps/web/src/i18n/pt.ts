@@ -110,6 +110,7 @@ export const pt: Dict = {
   office: {
     show: 'Mostrar escritório',
     center: 'Centralizar',
+    resizeHint: 'Arraste para redimensionar · clique duplo para restaurar',
     centerHint: 'Arrastar move · roda do mouse dá zoom',
     collapse: 'Recolher',
     collapseHint: 'Recolher o escritório (alivia o celular)',
