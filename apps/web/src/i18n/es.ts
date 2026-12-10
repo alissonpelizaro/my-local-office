@@ -110,6 +110,7 @@ export const es: Dict = {
   office: {
     show: 'Mostrar oficina',
     center: 'Centrar',
+    resizeHint: 'Arrastra para redimensionar · doble clic para restablecer',
     centerHint: 'Arrastra para mover · rueda del ratón para zoom',
     collapse: 'Contraer',
     collapseHint: 'Contraer la oficina (alivia el móvil)',

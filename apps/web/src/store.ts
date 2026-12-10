@@ -209,6 +209,10 @@ export function setTheme(theme: Theme) {
   if (dark !== get().dark && 'startViewTransition' in document) document.startViewTransition(swap);
   else swap();
 }
+// Largura do painel lateral do escritório, lembrada entre aberturas do app.
+export const PANEL_WIDTH_DEFAULT = 480;
+export const storedPanelWidth = () => Number(stored('panelWidth')) || PANEL_WIDTH_DEFAULT;
+export const savePanelWidth = (width: number) => store('panelWidth', String(Math.round(width)));
 export const openChat = (employeeId: number, target: ChatTarget) =>
   set((s) => ({ chat: { ...s.chat, [employeeId]: target }, selectedEmployeeId: employeeId, panelTab: 'chat', tab: 'office', inbox: false, palette: false }));
 
