@@ -303,6 +303,6 @@ const DateTime = ({ value, onChange }: { value: string; onChange: (v: string) =>
     type="datetime-local"
     value={value}
     onChange={(e) => onChange(e.target.value)}
-    className="h-8 rounded-lg border border-zinc-200 bg-white px-2 text-sm shadow-xs outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 dark:border-zinc-700/80 dark:bg-zinc-900 dark:[color-scheme:dark]"
+    className="h-8 rounded-lg border border-zinc-200 bg-white px-2 text-sm shadow-xs outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 dark:border-zinc-700/80 dark:bg-zinc-900"
   />
 );

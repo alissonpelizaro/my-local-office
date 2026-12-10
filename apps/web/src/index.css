@@ -85,6 +85,15 @@ body,
 
 /* Em @layer base: fora de camada, estas regras venceriam os utilitários (ex.: outline-none). */
 @layer base {
+  /* Controles nativos (checkbox, scrollbar, date picker) seguem o tema do app, não o do sistema. Só com o
+     <meta color-scheme="light dark">, um sistema escuro pintava checkboxes brancas e sem borda no tema claro. */
+  :root {
+    color-scheme: light;
+  }
+  :root.dark {
+    color-scheme: dark;
+  }
+
   body {
     margin: 0;
     -webkit-font-smoothing: antialiased;
