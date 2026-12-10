@@ -94,14 +94,16 @@ export const Kbd = ({ children, className }: { children: ReactNode; className?: 
 
 // ---------- campos ----------
 
+// Largura e padding ficam em .field (index.css, @layer components): assim um className como h-8 py-1 ou w-64
+// sobrescreve de fato. Como utilitários aqui, w-full/py-2 venceriam pela ordem do CSS gerado.
 const FIELD =
-  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm shadow-xs outline-none transition placeholder:text-zinc-400 hover:border-zinc-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 disabled:opacity-60 dark:border-zinc-700/80 dark:bg-zinc-900 dark:placeholder:text-zinc-500 dark:hover:border-zinc-600';
+  'field rounded-lg border border-zinc-200 bg-white text-sm shadow-xs outline-none transition placeholder:text-zinc-400 hover:border-zinc-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 disabled:opacity-60 dark:border-zinc-700/80 dark:bg-zinc-900 dark:placeholder:text-zinc-500 dark:hover:border-zinc-600';
 
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input className={cx(FIELD, className)} {...p} />;
 export const Textarea = ({ className, ref, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: React.Ref<HTMLTextAreaElement> }) => (
   <textarea ref={ref} className={cx(FIELD, 'resize-none', className)} {...p} />
 );
-export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cx(FIELD, 'cursor-pointer pr-8', className)} {...p} />;
+export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cx(FIELD, 'select-field cursor-pointer', className)} {...p} />;
 
 // group: o conteúdo são botões (chips, segmentado). Num <label>, clicar no rótulo acionaria o primeiro deles.
 export function Field({ label, children, hint, className, group }: { label: string; children: ReactNode; hint?: ReactNode; className?: string; group?: boolean }) {
