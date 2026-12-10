@@ -104,3 +104,13 @@ test('contratação sem provedor usa o padrão; remover o provedor volta para a 
   assert.equal(settings().defaultProviderId, 0);
   assert.equal(office.createEmployee({ kind: 'intern', name: 'Eva', departmentId: 1 }).provider_id, null);
 });
+
+test('favoritar não mexe no resto do funcionário', () => {
+  assert.equal(office.state().employees.find((e) => e.id === 1)?.favorite, 0);
+  const before = office.updateEmployee(1, { model: 'sonnet' })!;
+  const fav = office.updateEmployee(1, { favorite: true })!;
+  assert.equal(fav.favorite, 1);
+  assert.deepEqual({ ...fav, favorite: 0 }, { ...before });
+  assert.equal(office.updateEmployee(1, { name: 'e' })!.favorite, 1);
+  assert.equal(office.updateEmployee(1, { favorite: false })!.favorite, 0);
+});

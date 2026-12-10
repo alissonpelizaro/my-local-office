@@ -3,6 +3,7 @@ import { openChat, openNewTask, openTask, type PanelTab, selectEmployee, setPane
 import { ApprovalCard } from './ApprovalCard';
 import { ChatView } from './ChatView';
 import { EmployeeSettings } from './EmployeeSettings';
+import { FavoriteButton } from './FavoriteButton';
 import { SessionsView } from './SessionsView';
 import { Avatar, Button, Chip, Segmented } from './ui';
 import { Icon } from './icons';
@@ -41,6 +42,7 @@ export function EmployeePanel({ employeeId }: { employeeId: number }) {
             {dept?.name} · {provider ? `${provider.name} (${provider.model})` : (e.model ?? state.settings.defaultModel)}
           </div>
         </div>
+        <FavoriteButton e={e} size="md" />
         <Button variant="ghost" size="icon" icon="plus" title={t.panel.newTask} onClick={() => openNewTask(e.id)} />
         <Button variant="ghost" size="icon" icon="x" onClick={() => selectEmployee(null)} aria-label={t.common.close} />
       </div>
