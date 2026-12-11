@@ -1,7 +1,7 @@
 // Office View: desenha a planta em isométrico (sem assets, tudo em Graphics) e anima os eventos do escritório.
 import Phaser from 'phaser';
 import type { IconName } from '../components/icons';
-import { ACTIVITY_ICON, truncate } from '../format';
+import { ACTIVITY_ICON, plainText, truncate } from '../format';
 import { tr } from '../store';
 import type { Activity, OfficeEvent, OfficeState } from '../types';
 import * as D from './draw';
@@ -842,7 +842,7 @@ export class OfficeScene extends Phaser.Scene {
     c.bubble?.destroy();
     const thought = kind === 'thought';
     const txt = this.add
-      .text(0, -12, truncate(text.replace(/\s+/g, ' ').trim(), 120), {
+      .text(0, -12, truncate(plainText(text), 120), {
         fontFamily: FONT,
         fontSize: '11px',
         fontStyle: thought ? 'italic' : 'normal',
