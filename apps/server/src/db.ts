@@ -100,6 +100,13 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS events_task ON events (task_id);
 
+  -- Skills e comandos que o Claude Code anunciou no último init de cada funcionário (sugestões do /).
+  CREATE TABLE IF NOT EXISTS employee_commands (
+    employee_id INTEGER PRIMARY KEY,
+    names TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
   -- Tokens de acesso externo (rede, túnel): só o hash; o token aparece uma vez, ao criar.
   CREATE TABLE IF NOT EXISTS access_tokens (
     id INTEGER PRIMARY KEY,
