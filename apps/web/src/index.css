@@ -18,6 +18,8 @@
   --animate-flash: flash 1.8s ease both;
   --animate-wiggle: wiggle 0.5s var(--ease-spring);
   --animate-bob: bob 1s ease-in-out infinite;
+  --animate-copy-ring: copy-ring 0.6s var(--ease-out-expo) both;
+  --animate-copy-tip: copy-tip 1.5s var(--ease-spring) both;
 }
 
 /* Fora do @theme: os diálogos e toasts usam alguns direto no CSS. */
@@ -71,6 +73,15 @@
   25% { transform: rotate(-14deg); }
   50% { transform: rotate(10deg); }
   75% { transform: rotate(-6deg); }
+}
+@keyframes copy-ring {
+  from { opacity: 0.7; transform: scale(0.6); }
+  to { opacity: 0; transform: scale(1.45); }
+}
+@keyframes copy-tip {
+  0% { opacity: 0; transform: translateY(4px) scale(0.85); }
+  18%, 75% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-3px); }
 }
 @keyframes bob {
   0%, 100% { transform: translateY(0); opacity: 0.45; }

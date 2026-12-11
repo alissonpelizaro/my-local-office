@@ -11,6 +11,7 @@ import { get, type Provider, UPLOADS } from './db.ts';
 import { listDirs, pickFolder } from './folders.ts';
 import { discover, importRepos } from './importer.ts';
 import { handleMcp } from './mcp.ts';
+import { listCommands, listFiles, listSystemFiles } from './mentions.ts';
 import { models, refreshModels } from './models.ts';
 import { notificationStream, notifier, startNotifications, testNotification } from './notify.ts';
 import * as office from './office.ts';
@@ -158,6 +159,8 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^\/api\/employees\/onboard-pending$/, () => office.onboardPending()],
   ['GET', /^\/api\/employees\/(\d+)\/threads$/, (_, [id]) => chat.threads(Number(id))],
   ['POST', /^\/api\/employees\/(\d+)\/threads$/, (b, [id]) => chat.startThread(Number(id), b.text, b.resumeSessionId)],
+  ['GET', /^\/api\/employees\/(\d+)\/files$/, (_, [id], url) => listFiles(Number(id), url.searchParams.get('q') ?? '')],
+  ['GET', /^\/api\/employees\/(\d+)\/commands$/, (_, [id]) => listCommands(Number(id))],
   ['GET', /^\/api\/employees\/(\d+)\/sessions$/, (_, [id]) => chat.nativeSessions(Number(id))],
   ['GET', /^\/api\/threads\/(\d+)$/, (_, [id]) => chat.thread(Number(id))],
   ['POST', /^\/api\/threads\/(\d+)\/messages$/, (b, [id]) => chat.sendToThread(Number(id), b.text)],
@@ -207,6 +210,7 @@ const server = http.createServer(async (req, res) => {
     if (b) return await bridge(req, res, Number(b[1]), Boolean(b[2]));
     // O diálogo nativo abre nesta máquina: só para quem está nela (fora disso a UI usa o navegador de pastas).
     if (req.method === 'POST' && p === '/api/pick-folder') return send(res, 200, await pickFolder(await readJson(req), isLocal({ remote: req.socket.remoteAddress, host })));
+    if (req.method === 'GET' && p === '/api/fs') return send(res, 200, listSystemFiles(url.searchParams.get('path') ?? '', isLocal({ remote: req.socket.remoteAddress, host })));
     if (req.method === 'POST' && p === '/api/uploads') return send(res, 200, await upload(req, url.searchParams.get('name') ?? ''));
     const u = req.method === 'GET' && p.match(/^\/api\/uploads\/(\w[\w.-]*)$/);
     if (u) return fs.existsSync(path.join(UPLOADS, u[1])) ? serveFile(res, path.join(UPLOADS, u[1])) : send(res, 404, { error: 'not found' });

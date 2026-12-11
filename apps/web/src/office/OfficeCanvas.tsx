@@ -48,7 +48,12 @@ export function OfficeCanvas({ onBoss }: { onBoss: () => void }) {
     const off = onOfficeEvent((e, replay) => scene.handle(e, replay));
     officeView.fit = () => scene.fitView(true);
     // Faixas que aparecem e somem (sem conexão, atualizando) mudam a altura do contêiner sem resize da janela.
-    const ro = new ResizeObserver(() => game.scale.refresh());
+    // Redimensionar o canvas apaga o que estava desenhado, e o Phaser só desenha de novo no próximo quadro: entre os dois
+    // o navegador pintava o canvas vazio (o escritório piscava ao arrastar o painel). Desenha já, no mesmo quadro.
+    const ro = new ResizeObserver(() => {
+      game.scale.refresh();
+      if (!asleep && game.isRunning) game.step(performance.now(), 0);
+    });
     ro.observe(host.current!);
     return () => {
       ro.disconnect();
