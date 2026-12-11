@@ -193,6 +193,7 @@ fn supervise(app: AppHandle, app_dir: PathBuf, home: PathBuf, envs: Vec<(String,
     loop {
         let log = fs::OpenOptions::new().create(true).append(true).open(home.join("data/office.log"));
         let mut cmd = Command::new(app_dir.join("node/bin/node"));
+        host_env(&mut cmd);
         cmd.args(["--disable-warning=ExperimentalWarning", "apps/server/src/main.ts"])
             .current_dir(&app_dir)
             .envs(envs.iter().map(|(k, v)| (k, v)))
@@ -230,7 +231,9 @@ fn supervise(app: AppHandle, app_dir: PathBuf, home: PathBuf, envs: Vec<(String,
 fn login_env() -> Vec<(String, String)> {
     let shell = env::var("SHELL").unwrap_or_else(|_| if cfg!(target_os = "macos") { "/bin/zsh" } else { "/bin/bash" }.into());
     let script = format!("printf '{ENV_START}'; env -0; printf '{ENV_END}'");
-    let Ok(mut child) = Command::new(shell).args(["-ilc", &script]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else {
+    let mut cmd = Command::new(shell);
+    host_env(&mut cmd);
+    let Ok(mut child) = cmd.args(["-ilc", &script]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else {
         return vec![];
     };
     let mut out = child.stdout.take().unwrap();
@@ -252,6 +255,33 @@ fn login_env() -> Vec<(String, String)> {
     parse_env(&String::from_utf8_lossy(&buf))
 }
 
+// The AppImage's AppRun points PATH, LD_LIBRARY_PATH, GTK_*, PYTHONHOME... into the bundle. Inherited by the login
+// shell and the server, they break host programs: uutils' `env` loads the bundled, older libsystemd and fails, so
+// login_env comes back empty and the server can't find `claude` in ~/.local/bin.
+fn host_env(cmd: &mut Command) {
+    let Some(appdir) = env::var("APPDIR").ok().filter(|d| !d.is_empty()) else {
+        return;
+    };
+    for (k, v) in without_bundle(env::vars(), &appdir) {
+        match v {
+            Some(v) => cmd.env(k, v),
+            None => cmd.env_remove(k),
+        };
+    }
+}
+
+// The variables that point into the bundle: path lists keep their other entries, the rest are removed.
+fn without_bundle(vars: impl Iterator<Item = (String, String)>, appdir: &str) -> Vec<(String, Option<String>)> {
+    let root = appdir.trim_end_matches('/');
+    let inside = |p: &str| p == root || p.starts_with(&format!("{root}/"));
+    vars.filter(|(_, v)| v.split(':').any(inside))
+        .map(|(k, v)| {
+            let rest: Vec<&str> = v.split(':').filter(|p| !p.is_empty() && !inside(p)).collect();
+            (k, (!rest.is_empty()).then(|| rest.join(":")))
+        })
+        .collect()
+}
+
 // O que vem entre os marcadores é o `env -0`; antes deles, o que o rc do shell imprimir.
 fn parse_env(text: &str) -> Vec<(String, String)> {
     let Some(body) = text.split(ENV_START).nth(1).and_then(|s| s.split(ENV_END).next()) else {
@@ -269,4 +299,26 @@ fn parses_the_login_shell_env() {
     let out = format!("Welcome!\n{ENV_START}PATH=/a:/b\0PWD=/\0MULTI=x=1\nline2\0{ENV_END}");
     assert_eq!(parse_env(&out), vec![("PATH".into(), "/a:/b".into()), ("MULTI".into(), "x=1\nline2".into())]);
     assert!(parse_env("no markers").is_empty());
+}
+
+#[test]
+fn drops_the_appimage_bundle_from_child_envs() {
+    let vars = [
+        ("PATH", "/tmp/.mount_x/usr/bin/:/tmp/.mount_x/bin/:/usr/local/bin:/usr/bin"),
+        ("LD_LIBRARY_PATH", "/tmp/.mount_x/usr/lib/:/tmp/.mount_x/lib/:"),
+        ("PYTHONHOME", "/tmp/.mount_x/usr/"),
+        ("APPDIR", "/tmp/.mount_x"),
+        ("HOME", "/home/me"),
+        ("OTHER", "/tmp/.mount_xy/lib"),
+    ]
+    .map(|(k, v)| (k.to_string(), v.to_string()));
+    assert_eq!(
+        without_bundle(vars.into_iter(), "/tmp/.mount_x/"),
+        vec![
+            ("PATH".into(), Some("/usr/local/bin:/usr/bin".into())),
+            ("LD_LIBRARY_PATH".into(), None),
+            ("PYTHONHOME".into(), None),
+            ("APPDIR".into(), None),
+        ]
+    );
 }
