@@ -6,8 +6,12 @@ import type { Approval, Employee, OfficeEvent, Task, Thread, ThreadDetail } from
 import { ApprovalCard, QuestionCard } from './ApprovalCard';
 import { Icon, type IconName } from './icons';
 import { Markdown } from './Markdown';
+import { MentionMenu, useMentions } from './Mentions';
 import { PauseButton, RunNowButton } from './TasksTab';
-import { Button, Chip, cx, Rich, Skeleton, Spinner } from './ui';
+import { Button, Chip, CopyButton, cx, Rich, Skeleton, Spinner } from './ui';
+
+// Botão de copiar a 6px do balão (o hover redondo não encosta na mensagem). Aparece ao passar o mouse (ou focar com Tab); em tela de toque, sem hover, fica sempre visível.
+const COPY_REVEAL = 'opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100';
 
 type Todo = { content: string; status: 'pending' | 'in_progress' | 'completed'; activeForm?: string };
 type Row =
@@ -290,7 +294,7 @@ export function ChatView({ employee }: { employee: Employee }) {
           const el = ev.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
         }}
-        className="min-h-0 flex-1 overflow-y-auto py-3"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-3"
       >
         {target?.kind === 'native' && (
           <p className="mb-3 rounded-lg bg-blue-50 p-2 text-xs text-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
@@ -351,6 +355,8 @@ export function ChatView({ employee }: { employee: Employee }) {
 
       <Composer
         key={employee.id}
+        employeeId={employee.id}
+        workspace={employee.kind === 'intern'}
         draftKey={employee.id}
         busy={!!running && !question}
         disabled={!!queued && queued.status !== 'scheduled' && !running}
@@ -370,20 +376,26 @@ function RowView({ row: r }: { row: Row }) {
   switch (r.kind) {
     case 'user':
       return (
-        <div className="ml-10 justify-self-end">
+        <div className="group ml-10 justify-self-end">
           <div className="mb-1 text-right text-[11px] text-zinc-400">
             {r.who} · {time(r.ts)}
             {r.note && ` · ${r.note}`}
           </div>
-          <div className="rounded-2xl rounded-br-md bg-gradient-to-br from-blue-500 to-blue-600 px-3.5 py-2 text-sm whitespace-pre-wrap text-white shadow-sm shadow-blue-600/20 [overflow-wrap:anywhere]">
-            <UserText text={r.text} />
+          <div className="relative">
+            <CopyButton text={r.text} tip="start" className={cx(COPY_REVEAL, 'absolute top-1/2 -left-[30px] -translate-y-1/2')} />
+            <div className="rounded-2xl rounded-br-md bg-gradient-to-br from-blue-500 to-blue-600 px-3.5 py-2 text-sm whitespace-pre-wrap text-white shadow-sm shadow-blue-600/20 [overflow-wrap:anywhere]">
+              <UserText text={r.text} />
+            </div>
           </div>
         </div>
       );
     case 'agent':
       return (
-        <div className="mr-6 rounded-2xl rounded-bl-md bg-zinc-100 px-3.5 py-2.5 text-sm leading-relaxed dark:bg-zinc-800/70">
-          <Markdown text={r.text} />
+        <div className="group relative mr-8">
+          <div className="rounded-2xl rounded-bl-md bg-zinc-100 px-3.5 py-2.5 text-sm leading-relaxed dark:bg-zinc-800/70">
+            <Markdown text={r.text} />
+          </div>
+          <CopyButton text={r.text} tip="end" className={cx(COPY_REVEAL, 'absolute bottom-0 -right-[30px]')} />
         </div>
       );
     case 'question':
@@ -533,7 +545,7 @@ function UserText({ text }: { text: string }) {
   );
 }
 
-function Composer(p: { draftKey: number; busy: boolean; disabled: boolean; placeholder: string; onSend: (text: string) => Promise<boolean>; onStop?: () => void }) {
+function Composer(p: { employeeId: number; workspace: boolean; draftKey: number; busy: boolean; disabled: boolean; placeholder: string; onSend: (text: string) => Promise<boolean>; onStop?: () => void }) {
   const t = useT();
   const [text, setTextState] = useState(() => drafts.get(p.draftKey) ?? '');
   const setText = (v: string) => {
@@ -543,6 +555,8 @@ function Composer(p: { draftKey: number; busy: boolean; disabled: boolean; place
   const [files, setFiles] = useState<string[]>([]);
   const [uploading, setUploading] = useState(0);
   const picker = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const mentions = useMentions(p.employeeId, text, setText, input);
   const attach = async (list: FileList | File[]) => {
     for (const f of list) {
       setUploading((n) => n + 1);
@@ -577,7 +591,7 @@ function Composer(p: { draftKey: number; busy: boolean; disabled: boolean; place
           e.preventDefault();
           attach(e.dataTransfer.files);
         }}
-        className="rounded-xl border border-zinc-200 bg-white shadow-xs transition focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-500/15 dark:border-zinc-700/80 dark:bg-zinc-900"
+        className="relative rounded-xl border border-zinc-200 bg-white shadow-xs transition focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-500/15 dark:border-zinc-700/80 dark:bg-zinc-900"
       >
         {(files.length > 0 || uploading > 0) && (
           <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5">
@@ -593,11 +607,18 @@ function Composer(p: { draftKey: number; busy: boolean; disabled: boolean; place
             {uploading > 0 && <Spinner className="h-4 w-4 text-zinc-400" />}
           </div>
         )}
+        <MentionMenu m={mentions} workspace={p.workspace} />
         <textarea
+          ref={input}
           rows={Math.min(6, Math.max(1, text.split('\n').length))}
           value={text}
           disabled={p.disabled}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            mentions.sync(e.target, true);
+          }}
+          onSelect={(e) => mentions.sync(e.currentTarget)}
+          onBlur={() => mentions.close()}
           onPaste={(e) => {
             // Print ou arquivo copiado no Finder chegam como File; texto segue o caminho normal.
             if (!e.clipboardData.files.length) return;
@@ -605,6 +626,7 @@ function Composer(p: { draftKey: number; busy: boolean; disabled: boolean; place
             attach(e.clipboardData.files);
           }}
           onKeyDown={(e) => {
+            if (mentions.onKeyDown(e)) return e.preventDefault();
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();

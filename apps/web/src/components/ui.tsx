@@ -49,6 +49,65 @@ export function Button({ variant = 'secondary', size = 'md', icon, busy, classNa
 }
 
 // Ação destrutiva (ou em lote) em dois cliques: o primeiro arma, o segundo confirma (desarma sozinho).
+// Clipboard API só existe em contexto seguro (localhost, https): pela rede local em http cai no execCommand.
+export async function copyText(text: string) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand('copy');
+  area.remove();
+  if (!ok) throw new Error('copy failed');
+}
+
+// Copiar com resposta visual no próprio botão: o ícone gira e vira um check verde, um anel se espalha e "Copiado" sobe.
+// tip: 'start'/'end' alinha o "Copiado" pela esquerda/direita do botão, para botão perto da borda de uma área que cortaria.
+export function CopyButton({ text, className, tip = 'center' }: { text: string; className?: string; tip?: 'start' | 'center' | 'end' }) {
+  const t = useT();
+  const [done, setDone] = useState(0); // contador: clicar de novo reinicia as animações (key nova)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = () =>
+    copyText(text).then(
+      () => {
+        setDone((n) => n + 1);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setDone(0), 1600);
+      },
+      () => {},
+    );
+  // className posiciona o wrapper (ex.: absolute ao lado do balão); o botão fica relative para o anel e o "Copiado".
+  return (
+    <span className={cx('inline-grid', className)}>
+    <button
+      type="button"
+      onClick={copy}
+      title={t.chat.copy}
+      aria-label={done ? t.chat.copied : t.chat.copy}
+      className="relative grid h-6 w-6 place-items-center rounded-full text-zinc-400 transition hover:bg-zinc-200/70 hover:text-zinc-600 focus-visible:outline-2 focus-visible:outline-blue-500 active:scale-90 dark:hover:bg-zinc-700/70 dark:hover:text-zinc-200"
+    >
+      <span className="relative grid h-3.5 w-3.5 place-items-center">
+        <Icon name="copy" className={cx('absolute h-3.5 w-3.5 transition duration-200', done ? '-rotate-90 scale-50 opacity-0' : 'opacity-100')} />
+        <Icon
+          name="check"
+          className={cx('absolute h-3.5 w-3.5 text-emerald-500 transition duration-300 ease-[var(--ease-spring)]', done ? 'scale-110 rotate-0 opacity-100' : 'scale-50 rotate-90 opacity-0')}
+        />
+      </span>
+      {done > 0 && <span key={`ring${done}`} aria-hidden className="pointer-events-none absolute inset-1 animate-copy-ring rounded-full border-2 border-emerald-400" />}
+      {done > 0 && (
+        <span key={`tip${done}`} aria-hidden className={cx('pointer-events-none absolute bottom-full mb-1', tip === 'end' ? 'right-0' : tip === 'start' ? 'left-0' : 'left-1/2 -translate-x-1/2')}>
+          <span className="block animate-copy-tip rounded-md bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-900">
+            {t.chat.copied}
+          </span>
+        </span>
+      )}
+    </button>
+    </span>
+  );
+}
+
 export function ConfirmButton({
   confirm,
   onConfirm,

@@ -4,6 +4,7 @@ import readline from 'node:readline';
 import { type Activity, publish, setActivity } from './bus.ts';
 import { CLAUDE_BIN, OFFICE_TOOL_TIMEOUT_MS, PORT } from './config.ts';
 import { type Employee, get, type Provider, run, UPLOADS } from './db.ts';
+import { rememberCommands } from './mentions.ts';
 import { childEnv } from './providers.ts';
 import { settings } from './settings.ts';
 
@@ -131,6 +132,7 @@ export function startRun(o: StartRun): Run {
     if (m.type === 'system' && m.subtype === 'init') {
       sessionId = m.session_id;
       runModel = m.model ?? null;
+      rememberCommands(o.employee.id, m.slash_commands, m.skills);
       publish('run.started', { kind: o.kind, sessionId, model: m.model, provider: provider?.name ?? null }, ids);
     } else if (m.type === 'system' && m.subtype === 'compact_boundary') {
       publish('agent.compact', { kind: o.kind, trigger: m.compact_metadata?.trigger, preTokens: m.compact_metadata?.pre_tokens }, ids);
