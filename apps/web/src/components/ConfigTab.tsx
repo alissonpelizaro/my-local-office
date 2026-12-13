@@ -849,6 +849,8 @@ function AboutSection() {
     setChecking(false);
   };
 
+  const failed = !app.available && !!app.checkError;
+
   return (
     <Card>
       <div className="flex items-start gap-4">
@@ -871,14 +873,15 @@ function AboutSection() {
         )}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <Icon name={app.available ? 'update' : 'circleCheck'} className={cx('h-5 w-5', app.available ? 'text-emerald-600' : 'text-zinc-400')} />
-          <span className="flex-1 font-medium">{app.available && app.latest ? t.about.available(app.latest) : t.about.upToDate}</span>
+          <Icon name={app.available ? 'update' : failed ? 'alert' : 'circleCheck'} className={cx('h-5 w-5', app.available ? 'text-emerald-600' : failed ? 'text-amber-500' : 'text-zinc-400')} />
+          <span className="flex-1 font-medium">{app.available && app.latest ? t.about.available(app.latest) : failed ? t.about.checkFailed : t.about.upToDate}</span>
           {app.releaseUrl && (
             <a href={app.releaseUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline dark:text-blue-400">
               {t.about.notes}
             </a>
           )}
         </div>
+        {failed && <p className="text-xs text-zinc-500 [overflow-wrap:anywhere]">{app.checkError}</p>}
         {app.error && <p className="rounded-lg bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">{t.about.error(app.error)}</p>}
         {app.available && !app.canUpdate && <p className="text-xs text-zinc-500">{t.about.fromSource}</p>}
         {app.available && app.canUpdate && <p className="text-xs text-zinc-600 dark:text-zinc-400">{t.about.updateHint}</p>}
