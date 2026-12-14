@@ -1,17 +1,14 @@
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { ACTIVITY_ICON } from '../format';
 import { OfficeCanvas, officeView } from '../office/OfficeCanvas';
 import {
   openHire,
   openNewTask,
   openSetup,
-  PANEL_WIDTH_DEFAULT,
-  savePanelWidth,
   selectEmployee,
   setInbox,
   setOfficeReady,
   stopReplay,
-  storedPanelWidth,
   toggleGroup,
   useOffice,
   useT,
@@ -21,29 +18,18 @@ import { EmployeePanel } from './EmployeePanel';
 import { EventLog } from './EventLog';
 import { FavoriteButton } from './FavoriteButton';
 import { Icon } from './icons';
+import { isNarrowScreen, ResizeHandle, useNarrow, usePanelWidth } from './PanelResize';
 import { Avatar, Button, Card, cx, Dot } from './ui';
-
-const narrow = window.matchMedia('(max-width: 1023px)');
-const subscribeNarrow = (cb: () => void) => (narrow.addEventListener('change', cb), () => narrow.removeEventListener('change', cb));
-const subscribeViewport = (cb: () => void) => (window.addEventListener('resize', cb), () => window.removeEventListener('resize', cb));
-
-// O painel nunca fica estreito demais para a conversa nem largo a ponto de esconder o escritório.
-const PANEL_MIN = 360;
-const PANEL_MAX_RATIO = 0.7;
-const clampPanel = (width: number, viewport: number) => Math.round(Math.max(PANEL_MIN, Math.min(width, viewport * PANEL_MAX_RATIO)));
 
 export function OfficeTab() {
   const t = useT();
   const loaded = useOffice((s) => s.loaded);
   const empty = useOffice((s) => s.state.departments.length === 0);
   const replay = useOffice((s) => s.replay);
-  const isNarrow = useSyncExternalStore(subscribeNarrow, () => narrow.matches);
+  const isNarrow = useNarrow();
   // Celular trava renderizando a cena: em tela estreita começa recolhido e o canvas nem é criado. Replay abre sozinho.
-  const [collapsed, setCollapsed] = useState(narrow.matches);
-  const [panelWidth, setPanelWidth] = useState(storedPanelWidth);
-  // Janela menor encolhe o painel só na tela; a largura escolhida continua salva.
-  const viewport = useSyncExternalStore(subscribeViewport, () => window.innerWidth);
-  const width = clampPanel(panelWidth, viewport);
+  const [collapsed, setCollapsed] = useState(isNarrowScreen);
+  const width = usePanelWidth();
   const hidden = isNarrow && collapsed && !replay && !empty;
   // Sem canvas não há cena para esperar.
   useEffect(() => {
@@ -108,89 +94,9 @@ export function OfficeTab() {
         style={isNarrow ? undefined : { width }}
         className="relative flex min-h-0 w-full flex-1 flex-col border-t border-zinc-200 bg-white p-4 lg:flex-none lg:border-t-0 lg:border-l dark:border-zinc-800 dark:bg-zinc-950"
       >
-        {!isNarrow && <ResizeHandle width={width} onChange={setPanelWidth} />}
+        {!isNarrow && <ResizeHandle />}
         <SidePanel />
       </aside>
-    </div>
-  );
-}
-
-function ResizeHandle({ width, onChange }: { width: number; onChange: (width: number) => void }) {
-  const t = useT();
-  const drag = useRef<{ x: number; width: number } | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const commit = (next: number) => {
-    const w = clampPanel(next, window.innerWidth);
-    onChange(w);
-    return w;
-  };
-
-  const onPointerDown = (ev: PointerEvent<HTMLDivElement>) => {
-    if (ev.button !== 0) return;
-    ev.preventDefault();
-    ev.currentTarget.setPointerCapture(ev.pointerId);
-    drag.current = { x: ev.clientX, width };
-    setDragging(true);
-  };
-  // O painel fica à direita: arrastar para a esquerda aumenta a largura.
-  const onPointerMove = (ev: PointerEvent<HTMLDivElement>) => {
-    if (drag.current) commit(drag.current.width + drag.current.x - ev.clientX);
-  };
-  const onPointerUp = (ev: PointerEvent<HTMLDivElement>) => {
-    if (!drag.current) return;
-    savePanelWidth(commit(drag.current.width + drag.current.x - ev.clientX));
-    drag.current = null;
-    setDragging(false);
-  };
-  const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
-    const step = ev.shiftKey ? 64 : 16;
-    const delta = ev.key === 'ArrowLeft' ? step : ev.key === 'ArrowRight' ? -step : 0;
-    if (!delta) return;
-    ev.preventDefault();
-    savePanelWidth(commit(width + delta));
-  };
-
-  // Durante o arraste o cursor não pode piscar nem o texto ser selecionado ao passar por cima do chat.
-  useEffect(() => {
-    if (!dragging) return;
-    const { cursor, userSelect } = document.body.style;
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-    return () => {
-      document.body.style.cursor = cursor;
-      document.body.style.userSelect = userSelect;
-    };
-  }, [dragging]);
-
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-valuenow={width}
-      aria-valuemin={PANEL_MIN}
-      aria-valuemax={clampPanel(Infinity, window.innerWidth)}
-      tabIndex={0}
-      title={t.office.resizeHint}
-      aria-label={t.office.resizeHint}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      onDoubleClick={() => savePanelWidth(commit(PANEL_WIDTH_DEFAULT))}
-      onKeyDown={onKeyDown}
-      className="group absolute inset-y-0 -left-2 z-10 flex w-4 cursor-col-resize touch-none items-center justify-center outline-none"
-    >
-      <span
-        className={cx(
-          'flex h-10 w-3 items-center justify-center gap-[3px] rounded-full border bg-white shadow-sm transition dark:bg-zinc-900',
-          dragging
-            ? 'border-blue-500 text-blue-500'
-            : 'border-zinc-200 text-zinc-400 group-hover:border-zinc-300 group-hover:text-zinc-600 group-focus-visible:border-blue-500 group-focus-visible:text-blue-500 dark:border-zinc-700 dark:group-hover:border-zinc-600 dark:group-hover:text-zinc-300',
-        )}
-      >
-        <span className="h-4 w-px bg-current" />
-        <span className="h-4 w-px bg-current" />
-      </span>
     </div>
   );
 }

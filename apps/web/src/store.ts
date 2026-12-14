@@ -51,6 +51,9 @@ const storedLang = ((): Lang => {
   return isLang(l) ? l : 'en';
 })();
 document.documentElement.lang = storedLang;
+// Largura dos painéis à direita, a mesma em todas as telas e lembrada entre aberturas do app.
+export const PANEL_WIDTH_DEFAULT = 480;
+const storedPanelWidth = Number(stored('panelWidth')) || PANEL_WIDTH_DEFAULT;
 // Grupos recolhidos no painel do escritório: preferência desta tela, não vai para o servidor.
 const storedCollapsed = ((): string[] => {
   try {
@@ -90,6 +93,7 @@ type Store = {
   taskView: TaskView | null; // null: escolhe pela situação ao abrir
   configSection: ConfigSection | null;
   collapsedGroups: string[]; // 'favorites' ou 'dept:<id>'
+  panelWidth: number;
 };
 
 const EMPTY: OfficeState = {
@@ -150,6 +154,7 @@ export const useOffice = create<Store>(() => ({
   taskView: null,
   configSection: null,
   collapsedGroups: storedCollapsed,
+  panelWidth: storedPanelWidth,
 }));
 const set = useOffice.setState;
 const get = useOffice.getState;
@@ -209,9 +214,7 @@ export function setTheme(theme: Theme) {
   if (dark !== get().dark && 'startViewTransition' in document) document.startViewTransition(swap);
   else swap();
 }
-// Largura do painel lateral do escritório, lembrada entre aberturas do app.
-export const PANEL_WIDTH_DEFAULT = 480;
-export const storedPanelWidth = () => Number(stored('panelWidth')) || PANEL_WIDTH_DEFAULT;
+export const setPanelWidth = (panelWidth: number) => set({ panelWidth });
 export const savePanelWidth = (width: number) => store('panelWidth', String(Math.round(width)));
 export const openChat = (employeeId: number, target: ChatTarget) =>
   set((s) => ({ chat: { ...s.chat, [employeeId]: target }, selectedEmployeeId: employeeId, panelTab: 'chat', tab: 'office', inbox: false, palette: false }));

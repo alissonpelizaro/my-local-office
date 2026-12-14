@@ -184,6 +184,7 @@ dialog.drawer {
   padding: 0;
   border: 0;
   background: transparent;
+  overflow: visible; /* a alça de redimensionar passa da borda */
 }
 dialog.drawer[open] {
   animation: drawer-in 0.4s var(--ease-out-expo) both;

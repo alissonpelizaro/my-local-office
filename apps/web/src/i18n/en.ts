@@ -28,6 +28,7 @@ export const en = {
     native: 'native',
     intern: 'Intern',
     loadStateFailed: (e: string) => `Could not load the office: ${e}`,
+    resizeHint: 'Drag to resize · double-click to reset',
   },
   app: {
     tabs: { office: 'Office', tasks: 'Tasks', costs: 'Costs', config: 'Settings' },
@@ -110,7 +111,6 @@ export const en = {
   office: {
     show: 'Show office',
     center: 'Center',
-    resizeHint: 'Drag to resize · double-click to reset',
     centerHint: 'Drag to move · scroll to zoom',
     collapse: 'Collapse',
     collapseHint: 'Collapse the office (lighter on phones)',
