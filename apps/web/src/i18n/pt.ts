@@ -254,6 +254,8 @@ export const pt: Dict = {
     awaitingDelegation: 'aguardando aprovação da delegação…',
     queued: 'na fila…',
     newChat: 'Nova conversa',
+    today: 'Hoje',
+    yesterday: 'Ontem',
     turns: (n) => plural(n, '1 turno', '# turnos'),
     watchLast: 'Assistir o último turno no escritório',
     new: 'Nova',
