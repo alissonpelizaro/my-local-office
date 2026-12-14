@@ -390,8 +390,9 @@ function RowView({ row: r }: { row: Row }) {
         </div>
       );
     case 'agent':
+      // A margem deixa o botão de copiar fora dos ~21px da borda onde a barra de rolagem do WebKitGTK (app no Linux) cresce e captura o mouse.
       return (
-        <div className="group relative mr-8">
+        <div className="group relative mr-13">
           <div className="rounded-2xl rounded-bl-md bg-zinc-100 px-3.5 py-2.5 text-sm leading-relaxed dark:bg-zinc-800/70">
             <Markdown text={r.text} />
           </div>
