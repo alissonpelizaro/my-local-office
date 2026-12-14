@@ -1,6 +1,6 @@
 // Notificações do sistema para o que precisa de você mesmo com a UI fechada.
-// Com o app desktop aberto, ele assina /api/notifications e mostra a notificação nativa (com o ícone do app, o clique
-// abre a janela) e toca o som. Sem ele: macOS (osascript + afplay) e Linux (notify-send + som do tema).
+// O app desktop recebe o aviso e seu destino por /api/notifications.
+// Sem ele: macOS (osascript + afplay) e Linux (notify-send + som do tema).
 import { execFile } from 'node:child_process';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { type OfficeEvent, subscribe } from './bus.ts';
@@ -8,7 +8,8 @@ import { all, type Employee, get } from './db.ts';
 import { msg } from './i18n.ts';
 import { settings } from './settings.ts';
 
-type Note = { title: string; body: string; urgent: boolean };
+type Destination = { kind: 'task' | 'approval'; id: number; createdAt: number } | { kind: 'inbox' };
+type Note = { title: string; body: string; urgent: boolean; destination?: Destination };
 const apps = new Set<ServerResponse>();
 const write = (res: ServerResponse, data: object) => res.write(`data: ${JSON.stringify(data)}\n\n`);
 
@@ -38,7 +39,7 @@ function deliver(n: Note) {
   const body = n.body.replace(/\s+/g, ' ').slice(0, 220);
   const sound = settings().notifySound;
   if (apps.size) {
-    for (const res of apps) write(res, { title: n.title, body, sound, pending: pending() });
+    for (const res of apps) write(res, { title: n.title, body, sound, pending: pending(), destination: n.destination });
     return;
   }
   if (process.platform === 'darwin') {
@@ -51,21 +52,24 @@ function deliver(n: Note) {
   }
 }
 
-function describe(e: OfficeEvent): Note | null {
+export function describeNotification(e: OfficeEvent): Note | null {
   const s = settings();
   const m = msg();
   const who = e.employeeId ? (get<Employee>('SELECT * FROM employees WHERE id = ?', e.employeeId)?.name ?? m.office) : m.office;
   const d = e.data as any;
   if (e.type === 'approval.requested' && s.notifyApprovals) {
     const p = d.payload;
-    if (d.kind === 'tool') return { title: m.asksPermission(who, p.external), body: `${p.tool}: ${p.summary}`, urgent: true };
-    if (d.kind === 'question') return { title: m.hasQuestion(who), body: p.question, urgent: true };
-    return { title: m.wantsToDelegate(p.from, p.to), body: p.title, urgent: true };
+    const destination: Destination = { kind: 'approval', id: d.id, createdAt: Date.parse(d.created_at) };
+    if (d.kind === 'tool') return { title: m.asksPermission(who, p.external), body: `${p.tool}: ${p.summary}`, urgent: true, destination };
+    if (d.kind === 'question') return { title: m.hasQuestion(who), body: p.question, urgent: true, destination };
+    return { title: m.wantsToDelegate(p.from, p.to), body: p.title, urgent: true, destination };
   }
   // Série recorrente só incomoda quando falha.
-  const repeating = () => !!get<{ r: number | null }>('SELECT repeat_every AS r FROM tasks WHERE id = ?', e.taskId)?.r;
-  if (e.type === 'task.finished' && s.notifyTaskFinished && d.status !== 'cancelled' && !(d.status === 'done' && repeating())) {
-    return { title: m.taskFinished(who, e.taskId!, d.status), body: d.result ?? '', urgent: false };
+  if (e.type === 'task.finished' && e.taskId != null && s.notifyTaskFinished && d.status !== 'cancelled') {
+    const task = get<{ created_at: string; repeat_every: number | null }>('SELECT created_at, repeat_every FROM tasks WHERE id = ?', e.taskId);
+    if (d.status === 'done' && task?.repeat_every) return null;
+    const destination: Destination | undefined = task && { kind: 'task', id: e.taskId, createdAt: Date.parse(task.created_at) };
+    return { title: m.taskFinished(who, e.taskId, d.status), body: d.result ?? '', urgent: false, destination };
   }
   return null;
 }
@@ -85,12 +89,12 @@ function remind() {
   );
   if (!old.length) return;
   for (const a of old) reminded.add(a.id);
-  deliver({ title: msg().stillWaiting(pending()), body: '', urgent: true });
+  deliver({ title: msg().stillWaiting(pending()), body: '', urgent: true, destination: { kind: 'inbox' } });
 }
 
 export function startNotifications() {
   subscribe((e) => {
-    const n = describe(e);
+    const n = describeNotification(e);
     if (n) deliver(n);
     // Contador da bandeja/Dock do app e o idioma dos rótulos.
     if (apps.size && (e.type === 'approval.resolved' || e.type === 'state.changed')) {

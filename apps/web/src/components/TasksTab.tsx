@@ -7,7 +7,7 @@ import { Icon } from './icons';
 import { Markdown } from './Markdown';
 import { editable, NewTaskForm } from './NewTaskForm';
 import { nextScheduleHint, TaskRow } from './TaskRow';
-import { Button, Chip, ConfirmButton, cx, Empty, Input, Modal, Rich, Segmented, Select, StatusIcon } from './ui';
+import { Button, Chip, ConfirmButton, cx, Empty, Input, Modal, Rich, Segmented, Select, Spinner, StatusIcon } from './ui';
 
 const VIEWS: { id: TaskView; statuses: Task['status'][] }[] = [
   { id: 'active', statuses: ['running', 'queued', 'pending_approval'] },
@@ -22,6 +22,7 @@ export function TasksTab() {
   const state = useOffice((s) => s.state);
   const tasks = state.tasks;
   const selected = useOffice((s) => s.selectedTaskId);
+  const selectedCreatedAt = useOffice((s) => s.selectedTaskCreatedAt);
   const viewPref = useOffice((s) => s.taskView);
   const [q, setQ] = useState('');
   const [who, setWho] = useState<number | ''>('');
@@ -98,7 +99,7 @@ export function TasksTab() {
 
       {selected != null && (
         <aside className="w-full shrink-0 animate-slide-in overflow-y-auto border-t border-zinc-200 bg-white lg:w-[480px] lg:border-t-0 lg:border-l dark:border-zinc-800 dark:bg-zinc-950">
-          <TaskDetail key={selected} taskId={selected} />
+          <TaskDetail key={`${selected}/${selectedCreatedAt}`} taskId={selected} createdAt={selectedCreatedAt} />
         </aside>
       )}
     </div>
@@ -161,18 +162,33 @@ function EmptyView({ view }: { view: TaskView }) {
   );
 }
 
-function TaskDetail({ taskId }: { taskId: number }) {
+function TaskDetail({ taskId, createdAt }: { taskId: number; createdAt: number | null }) {
   const tt = useT();
   const state = useOffice((s) => s.state);
   const live = useOffice((s) => s.events);
   const [history, setHistory] = useState<OfficeEvent[]>([]);
   const [text, setText] = useState('');
-  const t = state.tasks.find((x) => x.id === taskId);
+  const recent = state.tasks.find((x) => x.id === taskId && (createdAt == null || Date.parse(x.created_at) === createdAt));
+  const [older, setOlder] = useState<Task>();
+  const [error, setError] = useState('');
+  const t = recent ?? older;
   const name = names(state);
 
+  const found = !!t;
   useEffect(() => {
-    api<OfficeEvent[]>('GET', `/api/tasks/${taskId}/events`).then(setHistory, () => setHistory([]));
-  }, [taskId]);
+    if (found) api<OfficeEvent[]>('GET', `/api/tasks/${taskId}/events`).then(setHistory, () => setHistory([]));
+  }, [taskId, found]);
+
+  useEffect(() => {
+    if (recent) return;
+    let active = true;
+    const query = createdAt == null ? '' : `?createdAt=${createdAt}`;
+    api<Task>('GET', `/api/tasks/${taskId}${query}`).then(
+      (task) => { if (active) setOlder(task); },
+      (err: Error) => { if (active) setError(err.message); },
+    );
+    return () => { active = false; };
+  }, [taskId, createdAt, recent]);
 
   const events = useMemo(() => {
     const last = history.at(-1)?.id ?? 0;
@@ -182,7 +198,10 @@ function TaskDetail({ taskId }: { taskId: number }) {
   if (!t)
     return (
       <div className="p-5">
-        <Empty>{tt.tasks.notInList}</Empty>
+        <div className="flex justify-end">
+          <Button variant="ghost" size="icon" icon="x" onClick={() => openTask(null)} aria-label={tt.common.close} />
+        </div>
+        <Empty>{error || <Spinner />}</Empty>
       </div>
     );
   const finished = ['done', 'failed', 'cancelled'].includes(t.status);

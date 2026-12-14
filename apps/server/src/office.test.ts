@@ -9,6 +9,7 @@ process.env.OFFICE_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'office-test-'))
 process.env.OFFICE_CLAUDE_BIN = 'false';
 const { get, run } = await import('./db.ts');
 const office = await import('./office.ts');
+const { describeNotification } = await import('./notify.ts');
 
 // Sem slots: nada da fila chega a rodar um agente.
 run(`INSERT INTO settings (key, value) VALUES ('maxConcurrent', '0')`);
@@ -17,6 +18,29 @@ run(`INSERT INTO employees (id, department_id, name, repo_path) VALUES (1, 1, 'e
 
 const later = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
 const task = (id: number | bigint) => get<any>('SELECT * FROM tasks WHERE id = ?', id)!;
+
+test('notificações apontam para o pedido ou a execução exata', () => {
+  const event = { id: 1, ts: new Date().toISOString(), employeeId: 1, taskId: null };
+  for (const kind of ['tool', 'question', 'delegation']) {
+    const note = describeNotification({
+      ...event, type: 'approval.requested',
+      data: { kind, id: 45, created_at: event.ts, payload: { tool: 'Bash', summary: 'git status', question: 'Continue?', from: 'a', to: 'b', title: 'Work' } },
+    });
+    assert.deepEqual(note?.destination, { kind: 'approval', id: 45, createdAt: Date.parse(event.ts) });
+  }
+
+  const old = run(`INSERT INTO tasks (employee_id, origin, title, status, repeat_every, thread_id) VALUES (1, 'user', 'old', 'failed', 60, 400)`);
+  run(`INSERT INTO tasks (employee_id, origin, title, status, repeat_every, thread_id) VALUES (1, 'user', 'new', 'done', 60, 400)`);
+  const taskId = Number(old.lastInsertRowid);
+  const finished = { ...event, taskId, type: 'task.finished' };
+  const createdAt = Date.parse(task(taskId).created_at);
+  assert.deepEqual(describeNotification({ ...finished, data: { status: 'failed' } })?.destination, { kind: 'task', id: taskId, createdAt });
+  assert.equal(describeNotification({ ...finished, data: { status: 'done' } }), null);
+  assert.equal(office.state().tasks.some((t) => t.id === taskId), false);
+  assert.equal(office.readTask(taskId, String(createdAt)).title, 'old');
+  assert.throws(() => office.readTask(taskId, String(createdAt - 1)), { status: 404 });
+  assert.throws(() => office.readTask(0), { status: 404 });
+});
 
 test('edita tarefa agendada: texto, horário e vira série', () => {
   const t = office.createTask({ employeeId: 1, title: 'a', body: 'a', runAt: later(60) });

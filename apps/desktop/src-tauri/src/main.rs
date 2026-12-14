@@ -137,6 +137,23 @@ fn labels(lang: &str) -> (&'static str, &'static str) {
 // Notificações do escritório (/api/notifications): nativas, com o ícone do app e som. Enquanto o app escuta, o server
 // não manda as dele. Traz também o idioma (rótulos da bandeja) e os pedidos pendentes (badge e dica do ícone).
 fn listen(app: AppHandle, tray: Tray, port: u16) {
+    let clicks = app.clone();
+    let office_url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+    if let Err(err) = app.notification().on_action(move |event| {
+        if event.action_id() != "tap" {
+            return;
+        }
+        if let Some(fragment) = event.notification().and_then(|n| n.extra().get("destination")).and_then(notification_fragment) {
+            if let Some(window) = clicks.get_webview_window("main") {
+                let mut url = office_url.clone();
+                url.set_fragment(Some(&fragment));
+                let _ = window.navigate(url);
+            }
+        }
+        show(&clicks);
+    }) {
+        eprintln!("notification actions: {err}");
+    }
     loop {
         if let Ok(mut s) = TcpStream::connect(SocketAddr::from(([127, 0, 0, 1], port))) {
             let req = format!("GET /api/notifications HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nAccept: text/event-stream\r\n\r\n");
@@ -159,6 +176,9 @@ fn listen(app: AppHandle, tray: Tray, port: u16) {
                     }
                     if let Some(title) = v["title"].as_str() {
                         let mut b = app.notification().builder().title(title).body(v["body"].as_str().unwrap_or(""));
+                        if let Some(destination) = v.get("destination") {
+                            b = b.extra("destination", destination);
+                        }
                         if v["sound"].as_bool().unwrap_or(true) {
                             b = b.sound(if cfg!(target_os = "macos") { "Glass" } else { "message-new-instant" });
                         }
@@ -169,6 +189,30 @@ fn listen(app: AppHandle, tray: Tray, port: u16) {
         }
         thread::sleep(Duration::from_secs(3));
     }
+}
+
+fn notification_fragment(destination: &serde_json::Value) -> Option<String> {
+    let kind = destination["kind"].as_str()?;
+    match kind {
+        "inbox" => Some("notification/inbox".into()),
+        "task" | "approval" => {
+            let id = destination["id"].as_u64().filter(|id| *id > 0)?;
+            let created_at = destination["createdAt"].as_u64()?;
+            Some(format!("notification/{kind}/{id}/{created_at}"))
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn notification_destinations_only_open_known_views() {
+    use serde_json::json;
+    assert_eq!(notification_fragment(&json!({"kind": "task", "id": 42, "createdAt": 1760000000000_u64})).as_deref(), Some("notification/task/42/1760000000000"));
+    assert_eq!(notification_fragment(&json!({"kind": "approval", "id": 7, "createdAt": 1760000000001_u64})).as_deref(), Some("notification/approval/7/1760000000001"));
+    assert_eq!(notification_fragment(&json!({"kind": "inbox"})).as_deref(), Some("notification/inbox"));
+    assert_eq!(notification_fragment(&json!({"kind": "task", "id": 0, "createdAt": 1760000000000_u64})), None);
+    assert_eq!(notification_fragment(&json!({"kind": "approval", "id": 7})), None);
+    assert_eq!(notification_fragment(&json!({"kind": "https://example.com"})), None);
 }
 
 fn up(port: u16) -> bool {

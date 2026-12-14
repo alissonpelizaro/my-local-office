@@ -79,6 +79,7 @@ type Store = {
   dark: boolean;
   selectedEmployeeId: number | null;
   selectedTaskId: number | null;
+  selectedTaskCreatedAt: number | null;
   replay: { taskId: number; total: number; index: number } | null;
   toasts: Toast[];
   panelTab: PanelTab;
@@ -86,6 +87,7 @@ type Store = {
   models: Models | null;
   newTask: { employeeId?: number; task?: Task } | null; // modal de nova tarefa (ou edição de `task`) aberto
   inbox: boolean;
+  inboxApprovalId: number | null;
   palette: boolean;
   taskView: TaskView | null; // null: escolhe pela situação ao abrir
   configSection: ConfigSection | null;
@@ -139,6 +141,7 @@ export const useOffice = create<Store>(() => ({
   dark: resolveDark(storedTheme),
   selectedEmployeeId: null,
   selectedTaskId: null,
+  selectedTaskCreatedAt: null,
   replay: null,
   toasts: [],
   panelTab: 'chat',
@@ -146,6 +149,7 @@ export const useOffice = create<Store>(() => ({
   models: null,
   newTask: null,
   inbox: false,
+  inboxApprovalId: null,
   palette: false,
   taskView: null,
   configSection: null,
@@ -156,14 +160,14 @@ const get = useOffice.getState;
 
 export const setTab = (tab: Tab) => set({ tab });
 export const selectEmployee = (id: number | null) => set({ selectedEmployeeId: id, tab: 'office' });
-export const openTask = (id: number | null) => set({ selectedTaskId: id, tab: 'tasks' });
+export const openTask = (id: number | null, createdAt: number | null = null) => set({ selectedTaskId: id, selectedTaskCreatedAt: createdAt, tab: 'tasks' });
 export const setPanelTab = (panelTab: PanelTab) => set({ panelTab });
 export const openTasks = (taskView: TaskView) => set({ taskView, tab: 'tasks' });
 export const openConfig = (configSection: ConfigSection) => set({ configSection, tab: 'config' });
 export const openNewTask = (employeeId?: number) => set({ newTask: { employeeId }, palette: false });
 export const openEditTask = (task: Task) => set({ newTask: { employeeId: task.employee_id, task }, palette: false });
 export const closeNewTask = () => set({ newTask: null });
-export const setInbox = (inbox: boolean) => set({ inbox, palette: false });
+export const setInbox = (inbox: boolean, inboxApprovalId: number | null = null) => set({ inbox, inboxApprovalId, palette: false });
 export const setPalette = (palette: boolean) => set({ palette });
 export const setOfficeReady = () => set({ officeReady: true });
 export const openSetup = (setup = true) => set({ setup, palette: false });
@@ -238,6 +242,7 @@ export async function refresh() {
     if (state.app.version !== bootVersion) return location.reload();
     if (isLang(state.settings.language)) applyLang(state.settings.language);
     set({ state, loaded: true, loadFailed: false });
+    return state;
   } catch (e) {
     set({ loadFailed: true });
     if (get().loaded) toast(tr().common.loadStateFailed((e as Error).message));

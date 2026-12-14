@@ -11,7 +11,7 @@ import { SetupWizard } from './components/SetupWizard';
 import { NewTaskModal, TasksTab } from './components/TasksTab';
 import { Toasts } from './components/Toasts';
 import { Button, cx, Kbd, Spinner } from './components/ui';
-import { connect, openConfig, openNewTask, openTask, selectEmployee, setInbox, setPalette, setTab, setTheme, type Tab, type Theme, useOffice, useT } from './store';
+import { connect, openConfig, openNewTask, openTask, openTasks, refresh, selectEmployee, setInbox, setPalette, setTab, setTheme, toast, tr, type Tab, type Theme, useOffice, useT } from './store';
 
 const TABS: { id: Tab; icon: IconName }[] = [
   { id: 'office', icon: 'building' },
@@ -48,6 +48,42 @@ export function App() {
   const loaded = useOffice((s) => s.loaded);
   const ready = useOffice((s) => s.loaded && s.officeReady);
   const updating = useOffice((s) => s.state.app.updating && s.state.app.latest);
+  useEffect(() => {
+    if (!loaded) return;
+    let active = true;
+    const openNotification = async () => {
+      const hash = location.hash;
+      if (hash === '#notification/inbox') {
+        history.replaceState(history.state, '', location.pathname + location.search);
+        setInbox(true);
+        return;
+      }
+      const match = /^#notification\/(task|approval)\/([1-9]\d*)\/(\d+)$/.exec(hash);
+      if (!match) return;
+      const [, kind, rawId, rawCreatedAt] = match;
+      const id = Number(rawId);
+      const createdAt = Number(rawCreatedAt);
+      if (!Number.isSafeInteger(id) || !Number.isSafeInteger(createdAt)) return;
+      const state = kind === 'approval' ? await refresh() : undefined;
+      if (!active || location.hash !== hash) return;
+      history.replaceState(history.state, '', location.pathname + location.search);
+      if (kind === 'task') {
+        setInbox(false);
+        openTasks('history');
+        openTask(id, createdAt);
+      } else {
+        const pending = state?.approvals.some((a) => a.id === id && Date.parse(a.created_at) === createdAt);
+        setInbox(true, pending ? id : null);
+        if (pending === false) toast(tr().inbox.noLongerPending, 'info');
+      }
+    };
+    void openNotification();
+    window.addEventListener('hashchange', openNotification);
+    return () => {
+      active = false;
+      window.removeEventListener('hashchange', openNotification);
+    };
+  }, [loaded]);
 
   return (
     <>
