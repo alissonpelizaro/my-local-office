@@ -279,6 +279,7 @@ export const pt: Dict = {
     stop: 'Parar',
     sendNow: 'Mandar agora',
     closeTab: 'Fechar aba (a conversa continua no histórico)',
+    moreTabs: 'Mais abas',
     tabState: { waiting: 'precisa de você', running: 'trabalhando', queued: 'na fila', failed: 'falhou', unread: 'resposta nova' },
   },
   approval: {

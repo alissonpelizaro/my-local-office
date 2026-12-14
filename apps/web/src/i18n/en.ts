@@ -279,6 +279,7 @@ export const en = {
     stop: 'Stop',
     sendNow: 'Send now',
     closeTab: 'Close tab (the conversation stays in the history)',
+    moreTabs: 'More tabs',
     tabState: { waiting: 'needs you', running: 'working', queued: 'queued', failed: 'failed', unread: 'new reply' },
   },
   approval: {

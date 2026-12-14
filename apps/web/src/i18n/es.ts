@@ -279,6 +279,7 @@ export const es: Dict = {
     stop: 'Detener',
     sendNow: 'Enviar ahora',
     closeTab: 'Cerrar pestaña (la conversación sigue en el historial)',
+    moreTabs: 'Más pestañas',
     tabState: { waiting: 'te necesita', running: 'trabajando', queued: 'en cola', failed: 'falló', unread: 'respuesta nueva' },
   },
   approval: {
