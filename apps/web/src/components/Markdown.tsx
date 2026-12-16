@@ -34,13 +34,16 @@ function trimUrl(url: string) {
   }
 }
 
-const link = (key: number, href: string, label: ReactNode) => (
-  <a key={key} href={href} target="_blank" rel="noreferrer" className={linkClass}>
-    {label}
-  </a>
-);
-
-function inline(text: string): ReactNode[] {
+// noLinks: dentro de um <button> um <a> é HTML inválido e o clique escolheria a opção; o link vira só texto.
+function inline(text: string, noLinks = false): ReactNode[] {
+  const link = (key: number, href: string, label: ReactNode) =>
+    noLinks ? (
+      <Fragment key={key}>{label}</Fragment>
+    ) : (
+      <a key={key} href={href} target="_blank" rel="noreferrer" className={linkClass}>
+        {label}
+      </a>
+    );
   const out: ReactNode[] = [];
   let last = 0;
   let k = 0;
@@ -58,7 +61,7 @@ function inline(text: string): ReactNode[] {
         </code>
       );
     else if (m[5] !== undefined) node = link(k, m[5], m[4] || m[5]);
-    else if (m[7] !== undefined) node = link(k, m[7], inline(m[6]));
+    else if (m[7] !== undefined) node = link(k, m[7], inline(m[6], noLinks));
     else if (m[8] !== undefined) {
       const url = trimUrl(m[8]);
       end = at + url.length;
@@ -66,12 +69,12 @@ function inline(text: string): ReactNode[] {
     } else if (m[9] !== undefined)
       node = (
         <b key={k}>
-          <i>{inline(m[9])}</i>
+          <i>{inline(m[9], noLinks)}</i>
         </b>
       );
-    else if (m[10] !== undefined || m[11] !== undefined) node = <b key={k}>{inline((m[10] ?? m[11])!)}</b>;
-    else if (m[12] !== undefined) node = <s key={k}>{inline(m[12])}</s>;
-    else node = <i key={k}>{inline((m[13] ?? m[14])!)}</i>;
+    else if (m[10] !== undefined || m[11] !== undefined) node = <b key={k}>{inline((m[10] ?? m[11])!, noLinks)}</b>;
+    else if (m[12] !== undefined) node = <s key={k}>{inline(m[12], noLinks)}</s>;
+    else node = <i key={k}>{inline((m[13] ?? m[14])!, noLinks)}</i>;
     flush(at);
     out.push(typeof node === 'string' ? <Fragment key={k}>{node}</Fragment> : node);
     k++;
@@ -283,6 +286,11 @@ function render(blocks: Block[], tight = false): ReactNode[] {
         );
     }
   });
+}
+
+// Só a formatação de linha, para textos curtos (rótulos, opções) que não comportam blocos.
+export function InlineMarkdown({ text, noLinks = false }: { text: string; noLinks?: boolean }) {
+  return <>{inline(text, noLinks)}</>;
 }
 
 export function Markdown({ text }: { text: string }) {
