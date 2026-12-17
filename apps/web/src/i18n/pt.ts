@@ -28,6 +28,7 @@ export const pt: Dict = {
     native: 'nativo',
     intern: 'Estagiário',
     loadStateFailed: (e) => `Falha ao carregar o escritório: ${e}`,
+    resizeHint: 'Arraste para redimensionar · clique duplo para restaurar',
   },
   app: {
     tabs: { office: 'Escritório', tasks: 'Tarefas', costs: 'Custos', config: 'Configuração' },
@@ -110,7 +111,6 @@ export const pt: Dict = {
   office: {
     show: 'Mostrar escritório',
     center: 'Centralizar',
-    resizeHint: 'Arraste para redimensionar · clique duplo para restaurar',
     centerHint: 'Arrastar move · roda do mouse dá zoom',
     collapse: 'Recolher',
     collapseHint: 'Recolher o escritório (alivia o celular)',
@@ -254,6 +254,8 @@ export const pt: Dict = {
     awaitingDelegation: 'aguardando aprovação da delegação…',
     queued: 'na fila…',
     newChat: 'Nova conversa',
+    today: 'Hoje',
+    yesterday: 'Ontem',
     turns: (n) => plural(n, '1 turno', '# turnos'),
     watchLast: 'Assistir o último turno no escritório',
     nativeNote: (name) => `Continuando uma sessão do Claude Code aberta fora do escritório. ${name} trabalha numa cópia dela: a sessão original não é alterada.`,
@@ -609,6 +611,7 @@ export const pt: Dict = {
     title: 'My Local Office',
     version: (v) => `Versão ${v}`,
     upToDate: 'Você está na versão mais recente.',
+    checkFailed: 'Não foi possível verificar se há atualizações.',
     available: (v) => `A versão ${v} está disponível.`,
     check: 'Procurar atualizações',
     lastChecked: (when) => `Última verificação ${when}`,

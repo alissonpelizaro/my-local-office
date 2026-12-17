@@ -131,6 +131,7 @@ export type AppInfo = {
   latest: string | null;
   releaseUrl: string | null;
   checkedAt: string | null;
+  checkError: string | null;
   canUpdate: boolean;
   updating: boolean;
   error: string | null;

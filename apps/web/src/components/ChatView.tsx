@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { activeTab, chatKey } from '../chatTabs';
 import type { Dict } from '../i18n';
-import { ACTIVITY_ICON, clock, everyLabel, money, names, statusLabel, STATUS_TONE, time, when } from '../format';
+import { ACTIVITY_ICON, clock, dayLabel, everyLabel, money, names, statusLabel, STATUS_TONE, time, when } from '../format';
 import { act, api, closeChat, NO_DRAFT, openChat, patchChat, setDraft, startChat, startReplay, toast, tr, useOffice, useT } from '../store';
 import type { Activity, Approval, Employee, OfficeEvent, Task, Thread, ThreadDetail } from '../types';
 import { ApprovalCard, QuestionCard } from './ApprovalCard';
@@ -15,16 +15,17 @@ import { Button, Chip, CopyButton, cx, Rich, Skeleton, Spinner } from './ui';
 const COPY_REVEAL = 'opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100';
 
 type Todo = { content: string; status: 'pending' | 'in_progress' | 'completed'; activeForm?: string };
-type Row =
-  | { kind: 'user'; key: string; text: string; who: string; ts: string; note?: string }
-  | { kind: 'agent'; key: string; text: string }
-  | { kind: 'tools'; key: string; items: OfficeEvent[] }
-  | { kind: 'todos'; key: string; todos: Todo[] }
-  | { kind: 'note'; key: string; icon: IconName; text: string; detail?: string; tone?: 'warn' }
-  | { kind: 'question'; key: string; approvalId: number; text: string }
-  | { kind: 'approval'; key: string; approvalId: number }
-  | { kind: 'end'; key: string; status: string; cost: number; error?: string }
-  | { kind: 'run'; key: string; ts: string };
+type Row = { key: string; ts: string } & (
+  | { kind: 'user'; text: string; who: string; note?: string }
+  | { kind: 'agent'; text: string }
+  | { kind: 'tools'; items: OfficeEvent[] }
+  | { kind: 'todos'; todos: Todo[] }
+  | { kind: 'note'; icon: IconName; text: string; detail?: string; tone?: 'warn' }
+  | { kind: 'question'; approvalId: number; text: string }
+  | { kind: 'approval'; approvalId: number }
+  | { kind: 'end'; status: string; cost: number; error?: string }
+  | { kind: 'run' }
+);
 
 // O que o agente fez entre uma fala e outra, em linguagem natural.
 const ACTIONS: [RegExp, IconName, keyof Dict['chat']['actions']][] = [
@@ -73,7 +74,7 @@ function buildRows(events: OfficeEvent[], employeeId: number, name: (id: number 
   let seriesShown = false;
   const runs = new Set<number>();
   const flush = () => {
-    if (tools.length) rows.push({ kind: 'tools', key: `t${tools[0].id}`, items: tools });
+    if (tools.length) rows.push({ kind: 'tools', key: `t${tools[0].id}`, ts: tools[0].ts, items: tools });
     tools = [];
   };
   for (const e of events) {
@@ -91,8 +92,8 @@ function buildRows(events: OfficeEvent[], employeeId: number, name: (id: number 
         rows.push({
           kind: 'user',
           key: `u${e.id}`,
-          text: d.body || d.title,
           ts: e.ts,
+          text: d.body || d.title,
           who: d.origin === 'agent' ? t.colleague(name(d.from_employee_id)) : d.origin === 'comms' ? t.comms : tr().common.you,
           note: d.repeat_every ? everyLabel(d.repeat_every) : undefined,
         });
@@ -105,22 +106,22 @@ function buildRows(events: OfficeEvent[], employeeId: number, name: (id: number 
         break;
       case 'task.updated':
         flush();
-        rows.push({ kind: 'note', key: `n${e.id}`, icon: 'pencil', text: t.editedRequest, detail: d.body || d.title });
+        rows.push({ kind: 'note', key: `n${e.id}`, ts: e.ts, icon: 'pencil', text: t.editedRequest, detail: d.body || d.title });
         break;
       case 'boss.message':
         flush();
-        rows.push({ kind: 'user', key: `u${e.id}`, text: d.text, ts: e.ts, who: tr().common.you, note: t.duringWork });
+        rows.push({ kind: 'user', key: `u${e.id}`, ts: e.ts, text: d.text, who: tr().common.you, note: t.duringWork });
         break;
       case 'agent.text':
         if (!mine || d.kind !== 'task') break;
         flush();
-        rows.push({ kind: 'agent', key: `a${e.id}`, text: d.text });
+        rows.push({ kind: 'agent', key: `a${e.id}`, ts: e.ts, text: d.text });
         break;
       case 'agent.tool':
         if (!mine || d.kind !== 'task') break;
         if (d.name === 'TodoWrite' && d.todos) {
           flush();
-          const row: Row = { kind: 'todos', key: `d${e.id}`, todos: d.todos };
+          const row: Row = { kind: 'todos', key: `d${e.id}`, ts: e.ts, todos: d.todos };
           if (todosAt >= 0) rows.splice(todosAt, 1);
           todosAt = rows.push(row) - 1;
         } else if (!HIDDEN_TOOLS.has(d.name)) {
@@ -130,39 +131,39 @@ function buildRows(events: OfficeEvent[], employeeId: number, name: (id: number 
       case 'agent.compact':
         if (!mine || d.kind !== 'task') break;
         flush();
-        rows.push({ kind: 'note', key: `n${e.id}`, icon: 'shrink', text: t.compacted(d.preTokens ? Math.round(d.preTokens / 1000) : 0) });
+        rows.push({ kind: 'note', key: `n${e.id}`, ts: e.ts, icon: 'shrink', text: t.compacted(d.preTokens ? Math.round(d.preTokens / 1000) : 0) });
         break;
       case 'colleague.ask':
         flush();
-        rows.push({ kind: 'note', key: `n${e.id}`, icon: 'handshake', text: t.askedColleague(d.to), detail: d.question });
+        rows.push({ kind: 'note', key: `n${e.id}`, ts: e.ts, icon: 'handshake', text: t.askedColleague(d.to), detail: d.question });
         break;
       case 'colleague.answer':
         flush();
-        rows.push({ kind: 'note', key: `n${e.id}`, icon: 'message', text: t.colleagueAnswered(d.from), detail: d.answer });
+        rows.push({ kind: 'note', key: `n${e.id}`, ts: e.ts, icon: 'message', text: t.colleagueAnswered(d.from), detail: d.answer });
         break;
       case 'task.delegated':
         flush();
-        rows.push({ kind: 'note', key: `n${e.id}`, icon: 'file', text: t.delegatedTo(d.to, d.title) });
+        rows.push({ kind: 'note', key: `n${e.id}`, ts: e.ts, icon: 'file', text: t.delegatedTo(d.to, d.title) });
         break;
       case 'approval.requested':
         flush();
-        if (d.kind === 'question') rows.push({ kind: 'question', key: `q${e.id}`, approvalId: d.id, text: d.payload.question });
-        else rows.push({ kind: 'approval', key: `p${e.id}`, approvalId: d.id });
+        if (d.kind === 'question') rows.push({ kind: 'question', key: `q${e.id}`, ts: e.ts, approvalId: d.id, text: d.payload.question });
+        else rows.push({ kind: 'approval', key: `p${e.id}`, ts: e.ts, approvalId: d.id });
         break;
       case 'approval.resolved':
         flush();
-        if (d.kind === 'question' && d.status === 'answered') rows.push({ kind: 'user', key: `u${e.id}`, text: d.answer, ts: e.ts, who: tr().common.you });
-        else if (d.kind === 'question') rows.push({ kind: 'note', key: `n${e.id}`, icon: 'message', text: d.status === 'expired' ? t.questionExpired : t.answerInChat });
-        else if (d.status === 'denied') rows.push({ kind: 'note', key: `n${e.id}`, icon: 'ban', text: t.denied(d.answer), tone: 'warn' });
-        else if (d.status === 'expired') rows.push({ kind: 'note', key: `n${e.id}`, icon: 'hourglass', text: t.requestExpired });
+        if (d.kind === 'question' && d.status === 'answered') rows.push({ kind: 'user', key: `u${e.id}`, ts: e.ts, text: d.answer, who: tr().common.you });
+        else if (d.kind === 'question') rows.push({ kind: 'note', key: `n${e.id}`, ts: e.ts, icon: 'message', text: d.status === 'expired' ? t.questionExpired : t.answerInChat });
+        else if (d.status === 'denied') rows.push({ kind: 'note', key: `n${e.id}`, ts: e.ts, icon: 'ban', text: t.denied(d.answer), tone: 'warn' });
+        else if (d.status === 'expired') rows.push({ kind: 'note', key: `n${e.id}`, ts: e.ts, icon: 'hourglass', text: t.requestExpired });
         break;
       case 'task.worktree':
         flush();
-        rows.push({ kind: 'note', key: `n${e.id}`, icon: 'branch', text: t.worktreeKept, detail: d.dir });
+        rows.push({ kind: 'note', key: `n${e.id}`, ts: e.ts, icon: 'branch', text: t.worktreeKept, detail: d.dir });
         break;
       case 'task.finished':
         flush();
-        rows.push({ kind: 'end', key: `e${e.id}`, status: d.status, cost: d.costUsd ?? 0, error: d.status === 'failed' ? d.result : undefined });
+        rows.push({ kind: 'end', key: `e${e.id}`, ts: e.ts, status: d.status, cost: d.costUsd ?? 0, error: d.status === 'failed' ? d.result : undefined });
         break;
     }
   }
@@ -242,10 +243,13 @@ export function ChatView({ employee }: { employee: Employee }) {
 
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const autoScrollUntil = useRef(0);
   const [optimistic, setOptimistic] = useState<string | null>(null);
   useEffect(() => setOptimistic(null), [rows.length]);
   useEffect(() => {
-    if (stick.current && scroller.current) scroller.current.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' });
+    if (!stick.current || !scroller.current) return;
+    autoScrollUntil.current = performance.now() + 300;
+    scroller.current.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' });
   }, [rows.length, running?.id, waiting.length, optimistic]);
 
   // Antes de pintar: a conversa aparece no fim (ou onde você parou de ler), sem rolar à vista.
@@ -254,6 +258,7 @@ export function ChatView({ employee }: { employee: Employee }) {
     if (!el || !detail) return;
     const at = scrolls.get(detail.id);
     stick.current = at === undefined;
+    autoScrollUntil.current = performance.now() + 300;
     el.scrollTop = at ?? el.scrollHeight;
     return () => void (stick.current ? scrolls.delete(detail.id) : scrolls.set(detail.id, el.scrollTop));
   }, [detail?.id]);
@@ -320,68 +325,71 @@ export function ChatView({ employee }: { employee: Employee }) {
         </div>
       )}
 
-      <div
-        ref={scroller}
-        onScroll={(ev) => {
-          const el = ev.currentTarget;
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-        }}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-3"
-      >
-        {target?.kind === 'native' && (
-          <p className="mb-3 rounded-lg bg-blue-50 p-2 text-xs text-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
-            {t.chat.nativeNote(employee.name)}
-          </p>
-        )}
-        {target?.kind === 'new' && !optimistic && (
-          <div className="mt-8 grid animate-fade-in justify-items-center gap-2 text-center">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400">
-              <Icon name="message" className="h-6 w-6" />
-            </div>
-            <p className="max-w-xs text-sm text-zinc-500">
-              <Rich text={t.chat.empty(employee.name)} />
+      <div className="relative min-h-0 flex-1">
+        <ScrollDay key={threadId} scroller={scroller} autoScrollUntil={autoScrollUntil} />
+        <div
+          ref={scroller}
+          onScroll={(ev) => {
+            const el = ev.currentTarget;
+            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+          }}
+          className="h-full overflow-x-hidden overflow-y-auto py-3"
+        >
+          {target?.kind === 'native' && (
+            <p className="mb-3 rounded-lg bg-blue-50 p-2 text-xs text-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
+              {t.chat.nativeNote(employee.name)}
             </p>
-          </div>
-        )}
-        {target?.kind === 'thread' && !detail && !optimistic && (
+          )}
+          {target?.kind === 'new' && !optimistic && (
+            <div className="mt-8 grid animate-fade-in justify-items-center gap-2 text-center">
+              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400">
+                <Icon name="message" className="h-6 w-6" />
+              </div>
+              <p className="max-w-xs text-sm text-zinc-500">
+                <Rich text={t.chat.empty(employee.name)} />
+              </p>
+            </div>
+          )}
+          {target?.kind === 'thread' && !detail && !optimistic && (
+            <div className="grid gap-3">
+              <Skeleton className="ml-auto h-10 w-2/3 rounded-2xl" />
+              <Skeleton className="h-20 w-5/6 rounded-2xl" />
+              <Skeleton className="h-4 w-1/3" />
+            </div>
+          )}
+          {series && (
+            <p className="mb-3 flex items-center gap-2 rounded-lg bg-violet-50 p-2 text-xs text-violet-800 dark:bg-violet-950/40 dark:text-violet-200">
+              <Icon name="repeat" className="h-3.5 w-3.5" /> {t.chat.seriesBanner(everyLabel(series.repeat_every!), series.status === 'paused' ? null : when(series.run_at!))}
+            </p>
+          )}
+          {detail && detail.hiddenTurns > 0 && (
+            <p className="mb-3 text-center text-xs text-zinc-400">{t.chat.hiddenTurns(detail.hiddenTurns)}</p>
+          )}
           <div className="grid gap-3">
-            <Skeleton className="ml-auto h-10 w-2/3 rounded-2xl" />
-            <Skeleton className="h-20 w-5/6 rounded-2xl" />
-            <Skeleton className="h-4 w-1/3" />
+            {rows.map((r) => (
+              <div key={r.key} data-ts={r.ts} className={cx('grid', !seen.current?.keys.has(r.key) && 'animate-rise')}>
+                <RowView row={r} />
+              </div>
+            ))}
+            {optimistic && (
+              <div className="ml-10 animate-rise justify-self-end opacity-70">
+                <div className="rounded-2xl rounded-br-md bg-blue-600 px-3.5 py-2 text-sm whitespace-pre-wrap text-white [overflow-wrap:anywhere]"><UserText text={optimistic} /></div>
+              </div>
+            )}
+            {status && (
+              <div key={status.text} className="flex animate-fade-in items-center gap-2 text-xs text-zinc-500">
+                {!waiting.length && (running || queued?.status === 'queued') && (
+                  <span className="inline-flex gap-1 rounded-full bg-zinc-100 px-2.5 py-2 dark:bg-zinc-800">
+                    {[0, 150, 300].map((d) => (
+                      <span key={d} className="h-1.5 w-1.5 animate-bob rounded-full bg-zinc-500" style={{ animationDelay: `${d}ms` }} />
+                    ))}
+                  </span>
+                )}
+                {status.icon && <Icon name={status.icon} className="h-3.5 w-3.5" />}
+                {status.text}
+              </div>
+            )}
           </div>
-        )}
-        {series && (
-          <p className="mb-3 flex items-center gap-2 rounded-lg bg-violet-50 p-2 text-xs text-violet-800 dark:bg-violet-950/40 dark:text-violet-200">
-            <Icon name="repeat" className="h-3.5 w-3.5" /> {t.chat.seriesBanner(everyLabel(series.repeat_every!), series.status === 'paused' ? null : when(series.run_at!))}
-          </p>
-        )}
-        {detail && detail.hiddenTurns > 0 && (
-          <p className="mb-3 text-center text-xs text-zinc-400">{t.chat.hiddenTurns(detail.hiddenTurns)}</p>
-        )}
-        <div className="grid gap-3">
-          {rows.map((r) => (
-            <div key={r.key} className={cx('grid', !seen.current?.keys.has(r.key) && 'animate-rise')}>
-              <RowView row={r} />
-            </div>
-          ))}
-          {optimistic && (
-            <div className="ml-10 animate-rise justify-self-end opacity-70">
-              <div className="rounded-2xl rounded-br-md bg-blue-600 px-3.5 py-2 text-sm whitespace-pre-wrap text-white [overflow-wrap:anywhere]"><UserText text={optimistic} /></div>
-            </div>
-          )}
-          {status && (
-            <div key={status.text} className="flex animate-fade-in items-center gap-2 text-xs text-zinc-500">
-              {!waiting.length && (running || queued?.status === 'queued') && (
-                <span className="inline-flex gap-1 rounded-full bg-zinc-100 px-2.5 py-2 dark:bg-zinc-800">
-                  {[0, 150, 300].map((d) => (
-                    <span key={d} className="h-1.5 w-1.5 animate-bob rounded-full bg-zinc-500" style={{ animationDelay: `${d}ms` }} />
-                  ))}
-                </span>
-              )}
-              {status.icon && <Icon name={status.icon} className="h-3.5 w-3.5" />}
-              {status.text}
-            </div>
-          )}
         </div>
       </div>
 
@@ -398,6 +406,57 @@ export function ChatView({ employee }: { employee: Employee }) {
           question ? t.chat.answerPlaceholder : running ? t.chat.runningPlaceholder : t.chat.messageTo(employee.name)
         }
       />
+    </div>
+  );
+}
+
+// Dia das mensagens no topo da área visível, só enquanto você rola. Componente à parte: rolar não re-renderiza a conversa.
+function ScrollDay({ scroller, autoScrollUntil }: { scroller: RefObject<HTMLDivElement | null>; autoScrollUntil: RefObject<number> }) {
+  useT();
+  const pill = useRef<HTMLDivElement>(null);
+  const [ts, setTs] = useState<string | null>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = scroller.current!;
+    let timer: ReturnType<typeof setTimeout>;
+    const onScroll = () => {
+      // Rolagem automática (abrir a conversa, mensagem nova) não mostra o dia; vale até os eventos dela pararem.
+      const now = performance.now();
+      if (now < autoScrollUntil.current) {
+        autoScrollUntil.current = Math.max(autoScrollUntil.current, now + 150);
+        return;
+      }
+      // A linha escondida atrás da etiqueta não conta: vale a primeira que aparece abaixo dela.
+      const top = pill.current!.getBoundingClientRect().bottom;
+      const row = [...el.querySelectorAll<HTMLElement>('[data-ts]')].find((r) => r.getBoundingClientRect().bottom > top);
+      if (!row) return;
+      setTs(row.dataset.ts!);
+      setVisible(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setVisible(false), 1200);
+    };
+    const onInput = () => {
+      autoScrollUntil.current = 0;
+    };
+    const inputs = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+    el.addEventListener('scroll', onScroll, { passive: true });
+    for (const type of inputs) el.addEventListener(type, onInput, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      el.removeEventListener('scroll', onScroll);
+      for (const type of inputs) el.removeEventListener(type, onInput);
+    };
+  }, [scroller, autoScrollUntil]);
+  return (
+    <div
+      ref={pill}
+      aria-hidden
+      className={cx(
+        'pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-full border border-zinc-200 bg-white/95 px-3 py-1 text-xs font-medium text-zinc-600 tabular-nums shadow-sm transition-opacity duration-200 dark:border-zinc-700 dark:bg-zinc-800/95 dark:text-zinc-300',
+        !visible && 'opacity-0',
+      )}
+    >
+      {ts ? dayLabel(ts) : '\u00a0'}
     </div>
   );
 }
@@ -422,8 +481,9 @@ function RowView({ row: r }: { row: Row }) {
         </div>
       );
     case 'agent':
+      // A margem deixa o botão de copiar fora dos ~21px da borda onde a barra de rolagem do WebKitGTK (app no Linux) cresce e captura o mouse.
       return (
-        <div className="group relative mr-8">
+        <div className="group relative mr-13">
           <div className="rounded-2xl rounded-bl-md bg-zinc-100 px-3.5 py-2.5 text-sm leading-relaxed dark:bg-zinc-800/70">
             <Markdown text={r.text} />
           </div>
@@ -436,9 +496,11 @@ function RowView({ row: r }: { row: Row }) {
           <QuestionCard id={pending.id} who={null} payload={pending.payload} />
         </div>
       ) : (
-        <div className="mr-6 rounded-2xl rounded-bl-md bg-zinc-100 px-3.5 py-2 text-sm whitespace-pre-wrap dark:bg-zinc-800/70">
-          <Icon name="question" className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-blue-500" />
-          {r.text}
+        <div className="mr-6 flex gap-1.5 rounded-2xl rounded-bl-md bg-zinc-100 px-3.5 py-2 text-sm leading-relaxed dark:bg-zinc-800/70">
+          <Icon name="question" className="mt-[0.2rem] h-3.5 w-3.5 shrink-0 text-blue-500" />
+          <div className="min-w-0 flex-1">
+            <Markdown text={r.text} />
+          </div>
         </div>
       );
     case 'approval':

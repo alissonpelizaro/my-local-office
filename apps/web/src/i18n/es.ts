@@ -28,6 +28,7 @@ export const es: Dict = {
     native: 'nativo',
     intern: 'Becario',
     loadStateFailed: (e) => `No pude cargar la oficina: ${e}`,
+    resizeHint: 'Arrastra para redimensionar · doble clic para restablecer',
   },
   app: {
     tabs: { office: 'Oficina', tasks: 'Tareas', costs: 'Costos', config: 'Ajustes' },
@@ -110,7 +111,6 @@ export const es: Dict = {
   office: {
     show: 'Mostrar oficina',
     center: 'Centrar',
-    resizeHint: 'Arrastra para redimensionar · doble clic para restablecer',
     centerHint: 'Arrastra para mover · rueda del ratón para zoom',
     collapse: 'Contraer',
     collapseHint: 'Contraer la oficina (alivia el móvil)',
@@ -254,6 +254,8 @@ export const es: Dict = {
     awaitingDelegation: 'esperando la aprobación de la delegación…',
     queued: 'en cola…',
     newChat: 'Nueva conversación',
+    today: 'Hoy',
+    yesterday: 'Ayer',
     turns: (n) => plural(n, '1 turno', '# turnos'),
     watchLast: 'Ver el último turno en la oficina',
     nativeNote: (name) => `Continuando una sesión de Claude Code abierta fuera de la oficina. ${name} trabaja en una copia: la sesión original no cambia.`,
@@ -609,6 +611,7 @@ export const es: Dict = {
     title: 'My Local Office',
     version: (v) => `Versión ${v}`,
     upToDate: 'Tienes la versión más reciente.',
+    checkFailed: 'No se pudo comprobar si hay actualizaciones.',
     available: (v) => `La versión ${v} está disponible.`,
     check: 'Buscar actualizaciones',
     lastChecked: (when) => `Última comprobación ${when}`,

@@ -28,6 +28,7 @@ export const en = {
     native: 'native',
     intern: 'Intern',
     loadStateFailed: (e: string) => `Could not load the office: ${e}`,
+    resizeHint: 'Drag to resize · double-click to reset',
   },
   app: {
     tabs: { office: 'Office', tasks: 'Tasks', costs: 'Costs', config: 'Settings' },
@@ -110,7 +111,6 @@ export const en = {
   office: {
     show: 'Show office',
     center: 'Center',
-    resizeHint: 'Drag to resize · double-click to reset',
     centerHint: 'Drag to move · scroll to zoom',
     collapse: 'Collapse',
     collapseHint: 'Collapse the office (lighter on phones)',
@@ -254,6 +254,8 @@ export const en = {
     awaitingDelegation: 'awaiting delegation approval…',
     queued: 'queued…',
     newChat: 'New conversation',
+    today: 'Today',
+    yesterday: 'Yesterday',
     turns: (n: number) => plural(n, '1 turn', '# turns'),
     watchLast: 'Watch the last turn in the office',
     nativeNote: (name: string) => `Continuing a Claude Code session opened outside the office. ${name} works on a copy of it: the original session is not changed.`,
@@ -610,6 +612,7 @@ export const en = {
     title: 'My Local Office',
     version: (v: string) => `Version ${v}`,
     upToDate: 'You are on the latest version.',
+    checkFailed: 'Could not check for updates.',
     available: (v: string) => `Version ${v} is available.`,
     check: 'Check for updates',
     lastChecked: (when: string) => `Last checked ${when}`,

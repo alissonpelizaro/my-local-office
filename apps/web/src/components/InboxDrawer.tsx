@@ -1,16 +1,19 @@
 import { setInbox, useOffice, useT } from '../store';
 import { ApprovalCard } from './ApprovalCard';
 import { Icon } from './icons';
+import { ResizeHandle, useNarrow, usePanelWidth } from './PanelResize';
 import { Button, Empty, Modal } from './ui';
 
 // Gaveta lateral com todos os pedidos aguardando o chefe, de qualquer funcionário.
 export function InboxDrawer() {
   const t = useT();
   const open = useOffice((s) => s.inbox);
+  const isNarrow = useNarrow();
+  const width = usePanelWidth();
   const approvals = useOffice((s) => s.state.approvals);
 
   return (
-    <Modal open={open} onClose={() => setInbox(false)} kind="drawer">
+    <Modal open={open} onClose={() => setInbox(false)} kind="drawer" style={isNarrow ? undefined : { width }}>
       <div className="flex h-full flex-col bg-white shadow-2xl dark:bg-zinc-950">
         <header className="flex items-center gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
           <Icon name="bell" className="h-4.5 w-4.5" />
@@ -34,6 +37,8 @@ export function InboxDrawer() {
           )}
         </div>
       </div>
+      {/* Depois do conteúdo: o foco inicial do diálogo é o primeiro elemento focável. */}
+      {!isNarrow && <ResizeHandle />}
     </Modal>
   );
 }
