@@ -463,9 +463,11 @@ function RowView({ row: r }: { row: Row }) {
           <QuestionCard id={pending.id} who={null} payload={pending.payload} />
         </div>
       ) : (
-        <div className="mr-6 rounded-2xl rounded-bl-md bg-zinc-100 px-3.5 py-2 text-sm whitespace-pre-wrap dark:bg-zinc-800/70">
-          <Icon name="question" className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-blue-500" />
-          {r.text}
+        <div className="mr-6 flex gap-1.5 rounded-2xl rounded-bl-md bg-zinc-100 px-3.5 py-2 text-sm leading-relaxed dark:bg-zinc-800/70">
+          <Icon name="question" className="mt-[0.2rem] h-3.5 w-3.5 shrink-0 text-blue-500" />
+          <div className="min-w-0 flex-1">
+            <Markdown text={r.text} />
+          </div>
         </div>
       );
     case 'approval':
