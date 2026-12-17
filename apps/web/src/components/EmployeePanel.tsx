@@ -2,6 +2,7 @@ import { ACTIVITY_ICON, money, STATUS_TONE } from '../format';
 import { openChat, openNewTask, openTask, type PanelTab, selectEmployee, setPanelTab, startReplay, useOffice, useT } from '../store';
 import { ApprovalCard } from './ApprovalCard';
 import { ChatView } from './ChatView';
+import { ConversationTabs } from './ConversationTabs';
 import { EmployeeSettings } from './EmployeeSettings';
 import { FavoriteButton } from './FavoriteButton';
 import { SessionsView } from './SessionsView';
@@ -14,6 +15,7 @@ export function EmployeePanel({ employeeId }: { employeeId: number }) {
   const t = useT();
   const state = useOffice((s) => s.state);
   const tab = useOffice((s) => s.panelTab);
+  const chat = useOffice((s) => s.chats[employeeId]?.active);
   const e = state.employees.find((x) => x.id === employeeId);
   const dept = state.departments.find((d) => d.id === e?.department_id);
   const provider = state.providers.find((p) => p.id === e?.provider_id);
@@ -61,7 +63,14 @@ export function EmployeePanel({ employeeId }: { employeeId: number }) {
       )}
 
       <div className="min-h-0 flex-1">
-        {tab === 'chat' && <ChatView key={e.id} employee={e} />}
+        {tab === 'chat' && (
+          <div className="flex h-full min-h-0 flex-col">
+            <ConversationTabs employeeId={e.id} />
+            <div className="min-h-0 flex-1">
+              <ChatView key={`${e.id}:${chat}`} employee={e} />
+            </div>
+          </div>
+        )}
         {tab === 'history' && <HistoryView employeeId={e.id} />}
         {tab === 'settings' && (
           <div className="h-full overflow-y-auto pr-1">

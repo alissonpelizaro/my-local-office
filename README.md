@@ -40,7 +40,7 @@ My Local Office gives that crowd a place to work:
 
 - **Departments and employees.** Group repos by product or team; each department is a room. Hire many repos at once from a folder. A quick read-only onboarding writes each employee's profile so colleagues know whom to ask.
 - **Interns.** Employees without a repo, for research, writing and errands. They ask the owners when code is involved.
-- **Conversations.** Click an employee to chat. Messages continue the same Claude session, land mid-turn if it is busy, and can carry images and files (paste, drop or pick). Sessions you started in a terminal or IDE can be picked up too.
+- **Conversations.** Click an employee to chat. Messages continue the same Claude session, land mid-turn if it is busy, and can carry images and files (paste, drop or pick). Sessions you started in a terminal or IDE can be picked up too. Parallel conversations with the same employee stay open in tabs that show which one is working, needs you or has a new reply.
 - **Permissions that make sense.** External actions (`git push`, PRs, publishing, sending messages) and destructive ones (`git reset --hard`, `rm -r`, SQL writes) always ask, unless you "always allow" them for that employee.
 - **Scheduling.** Run a task now, at a set time or every N minutes, with an optional pre-check command so idle runs spend no tokens.
 - **Worktrees.** Run an employee in its main checkout or always in an isolated `git worktree`; parallel tasks get one automatically.

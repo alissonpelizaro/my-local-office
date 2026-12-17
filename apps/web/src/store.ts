@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { webAlert } from './alerts';
+import { type Chats, closeTab, openTab, parseChats, patchTab, startTab } from './chatTabs';
 import { DICTS, isLang, type Lang } from './i18n';
 import type { ChatTarget, Employee, Models, OfficeEvent, OfficeState, Task } from './types';
 
@@ -64,6 +65,10 @@ const storedCollapsed = ((): string[] => {
   }
 })();
 
+// Texto e anexos ainda não enviados, por conversa.
+export type Draft = { text: string; files: string[] };
+export const NO_DRAFT: Draft = { text: '', files: [] };
+
 type Store = {
   state: OfficeState;
   loaded: boolean;
@@ -86,7 +91,8 @@ type Store = {
   replay: { taskId: number; total: number; index: number } | null;
   toasts: Toast[];
   panelTab: PanelTab;
-  chat: Record<number, ChatTarget>; // conversa aberta por funcionário
+  chats: Record<number, Chats>; // abas de conversa por funcionário
+  drafts: Record<string, Draft>;
   models: Models | null;
   newTask: { employeeId?: number; task?: Task } | null; // modal de nova tarefa (ou edição de `task`) aberto
   inbox: boolean;
@@ -149,7 +155,8 @@ export const useOffice = create<Store>(() => ({
   replay: null,
   toasts: [],
   panelTab: 'chat',
-  chat: {},
+  chats: parseChats(stored('chatTabs')),
+  drafts: {},
   models: null,
   newTask: null,
   inbox: false,
@@ -220,8 +227,32 @@ export function setTheme(theme: Theme) {
 }
 export const setPanelWidth = (panelWidth: number) => set({ panelWidth });
 export const savePanelWidth = (width: number) => store('panelWidth', String(Math.round(width)));
-export const openChat = (employeeId: number, target: ChatTarget) =>
-  set((s) => ({ chat: { ...s.chat, [employeeId]: target }, selectedEmployeeId: employeeId, panelTab: 'chat', tab: 'office', inbox: false, palette: false }));
+// As abas são preferência desta tela, como os grupos recolhidos: ficam no navegador, não no servidor.
+function setChats(employeeId: number, fn: (c: Chats | undefined) => Chats) {
+  const chats = { ...get().chats, [employeeId]: fn(get().chats[employeeId]) };
+  store('chatTabs', JSON.stringify(chats));
+  set({ chats });
+}
+export function openChat(employeeId: number, target: ChatTarget) {
+  setChats(employeeId, (c) => openTab(c, target));
+  set({ selectedEmployeeId: employeeId, panelTab: 'chat', tab: 'office', inbox: false, palette: false });
+}
+export const showChat = (employeeId: number, tabId: number) => setChats(employeeId, (c) => ({ ...c!, active: tabId }));
+export const closeChat = (employeeId: number, tabId: number) => setChats(employeeId, (c) => closeTab(c!, tabId));
+export const patchChat = (employeeId: number, tabId: number, patch: Parameters<typeof patchTab>[2]) => setChats(employeeId, (c) => patchTab(c!, tabId, patch));
+export const startChat = (employeeId: number, from: ChatTarget, task: Task) =>
+  setChats(employeeId, (c) => startTab(c, from, { kind: 'thread', id: task.thread_id }, task.title));
+export const setDraft = (key: string, fn: (d: Draft) => Draft) => set((s) => ({ drafts: { ...s.drafts, [key]: fn(s.drafts[key] ?? NO_DRAFT) } }));
+
+// Demitido: o id pode ser reaproveitado na próxima contratação, que não pode herdar as abas.
+function pruneChats(employees: Employee[]) {
+  const all = Object.entries(get().chats);
+  const kept = all.filter(([id]) => employees.some((e) => e.id === Number(id)));
+  if (kept.length === all.length) return;
+  const chats = Object.fromEntries(kept);
+  store('chatTabs', JSON.stringify(chats));
+  set({ chats });
+}
 
 export const TOAST_MS = 6000;
 let toastId = 0;
@@ -245,6 +276,7 @@ export async function refresh() {
     if (state.app.version !== bootVersion) return location.reload();
     if (isLang(state.settings.language)) applyLang(state.settings.language);
     set({ state, loaded: true, loadFailed: false });
+    pruneChats(state.employees);
     return state;
   } catch (e) {
     set({ loadFailed: true });

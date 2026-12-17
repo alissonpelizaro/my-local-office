@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { activeTab } from '../chatTabs';
 import { ago, everyLabel, money, names, STATUS_TONE } from '../format';
 import { api, openChat, toast, useOffice, useT } from '../store';
 import type { NativeSession, Thread } from '../types';
@@ -8,7 +9,8 @@ import { Icon } from './icons';
 export function SessionsView({ employeeId }: { employeeId: number }) {
   const t = useT();
   const state = useOffice((s) => s.state);
-  const current = useOffice((s) => s.chat[employeeId]);
+  const chats = useOffice((s) => s.chats[employeeId]);
+  const current = activeTab(chats)?.target;
   const version = state.tasks.filter((t) => t.employee_id === employeeId).map((t) => `${t.id}${t.status}`).join();
   const [threads, setThreads] = useState<Thread[] | null>(null);
   const [native, setNative] = useState<NativeSession[] | null>(null);
@@ -53,6 +55,7 @@ export function SessionsView({ employeeId }: { employeeId: number }) {
                   <span>· {t.chat.turns(th.turns)}</span>
                   {th.costUsd > 0 && <span>· {money(th.costUsd)}</span>}
                   {th.origin === 'agent' && <span>· {t.tasks.from(name(th.fromEmployeeId))}</span>}
+                  {chats?.tabs.some((x) => x.target.kind === 'thread' && x.target.id === th.id) && <span>· {t.sessions.inTab}</span>}
                   {th.worktree && <Icon name="branch" className="h-3 w-3" />}
                 </div>
               </button>

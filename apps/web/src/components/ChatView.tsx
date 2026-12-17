@@ -1,8 +1,9 @@
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { activeTab, chatKey } from '../chatTabs';
 import type { Dict } from '../i18n';
 import { ACTIVITY_ICON, clock, dayLabel, everyLabel, money, names, statusLabel, STATUS_TONE, time, when } from '../format';
-import { act, api, openChat, startReplay, toast, tr, useOffice, useT } from '../store';
-import type { Approval, Employee, OfficeEvent, Task, Thread, ThreadDetail } from '../types';
+import { act, api, closeChat, NO_DRAFT, openChat, patchChat, setDraft, startChat, startReplay, toast, tr, useOffice, useT } from '../store';
+import type { Activity, Approval, Employee, OfficeEvent, Task, Thread, ThreadDetail } from '../types';
 import { ApprovalCard, QuestionCard } from './ApprovalCard';
 import { Icon, type IconName } from './icons';
 import { Markdown } from './Markdown';
@@ -39,6 +40,19 @@ const ACTIONS: [RegExp, IconName, keyof Dict['chat']['actions']][] = [
 ];
 const actionOf = (name: string) => ACTIONS.find(([re]) => re.test(name))!;
 const HIDDEN_TOOLS = new Set(['AskUserQuestion', 'TodoWrite', 'mcp__office__ask_boss']);
+
+// O estado ao vivo é do funcionário; com conversas em paralelo, cada uma mostra o que ela mesma está fazendo.
+const TOOL_ACTIVITY: [RegExp, Activity][] = [
+  [/^(Read|Grep|Glob|WebFetch|WebSearch)$/, 'reading'],
+  [/^(Edit|MultiEdit|Write|NotebookEdit)$/, 'typing'],
+  [/^(Task|Agent|mcp__office__delegate_task)$/, 'delegating'],
+  [/^mcp__office__ask_colleague$/, 'talking'],
+  [/.*/, 'running'],
+];
+function activityOf(events: OfficeEvent[], taskId: number, employeeId: number): Activity {
+  const last = events.findLast((e) => e.taskId === taskId && e.employeeId === employeeId && ((e.type === 'agent.tool' && e.data.kind === 'task') || e.type === 'approval.resolved'));
+  return last?.type === 'agent.tool' ? TOOL_ACTIVITY.find(([re]) => re.test(last.data.name))![1] : 'thinking';
+}
 
 function summarizeTools(items: OfficeEvent[]) {
   const counts = new Map<(typeof ACTIONS)[number], number>();
@@ -157,27 +171,47 @@ function buildRows(events: OfficeEvent[], employeeId: number, name: (id: number 
   return rows;
 }
 
+// Conversas já carregadas e onde cada uma parou de rolar: trocar de aba mostra na hora e atualiza por trás.
+const details = new Map<number, ThreadDetail>();
+const scrolls = new Map<number, number>();
+
 export function ChatView({ employee }: { employee: Employee }) {
   const t = useT();
-  const target = useOffice((s) => s.chat[employee.id]);
+  const tab = useOffice((s) => activeTab(s.chats[employee.id]));
+  const target = tab?.target;
   const state = useOffice((s) => s.state);
   const live = useOffice((s) => s.events);
-  const [detail, setDetail] = useState<ThreadDetail | null>(null);
   const threadId = target?.kind === 'thread' ? target.id : null;
+  const [detail, setDetail] = useState<ThreadDetail | null>(() => (threadId && details.get(threadId)) || null);
   const name = useMemo(() => names(state), [state]);
 
-  // Sem conversa escolhida, abre a mais recente (ou uma nova).
+  // Sem conversa escolhida, abre a sua mais recente (ou uma nova). As delegadas só viram aba quando você abre.
   useEffect(() => {
     if (target) return;
     api<Thread[]>('GET', `/api/employees/${employee.id}/threads`).then(
-      (list) => openChat(employee.id, list[0] ? { kind: 'thread', id: list[0].id } : { kind: 'new' }),
+      (list) => {
+        const last = list.find((x) => x.origin !== 'agent');
+        openChat(employee.id, last ? { kind: 'thread', id: last.id } : { kind: 'new' });
+      },
       () => openChat(employee.id, { kind: 'new' }),
     );
   }, [target, employee.id]);
 
   useEffect(() => {
-    setDetail(null);
-    if (threadId) api<ThreadDetail>('GET', `/api/threads/${threadId}`).then(setDetail, (e) => toast(e.message));
+    if (!threadId || !tab) return setDetail(null);
+    let stale = false;
+    api<ThreadDetail>('GET', `/api/threads/${threadId}`).then(
+      (d) => {
+        // Aba salva de um banco que mudou por baixo: a conversa é de outra pessoa.
+        if (d.employeeId !== employee.id) return closeChat(employee.id, tab.id);
+        details.set(threadId, d);
+        if (stale) return;
+        setDetail(d);
+        if (d.title !== tab.title) patchChat(employee.id, tab.id, { title: d.title });
+      },
+      (e) => stale || toast(e.message),
+    );
+    return () => void (stale = true);
   }, [threadId]);
 
   // Histórico do server + eventos ao vivo dos turnos desta conversa (inclusive turnos criados depois).
@@ -218,6 +252,17 @@ export function ChatView({ employee }: { employee: Employee }) {
     scroller.current.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' });
   }, [rows.length, running?.id, waiting.length, optimistic]);
 
+  // Antes de pintar: a conversa aparece no fim (ou onde você parou de ler), sem rolar à vista.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || !detail) return;
+    const at = scrolls.get(detail.id);
+    stick.current = at === undefined;
+    autoScrollUntil.current = performance.now() + 300;
+    el.scrollTop = at ?? el.scrollHeight;
+    return () => void (stick.current ? scrolls.delete(detail.id) : scrolls.set(detail.id, el.scrollTop));
+  }, [detail?.id]);
+
   // Linhas que já existiam ao abrir a conversa entram sem animação; só as novas deslizam.
   const seen = useRef<{ thread: number; keys: Set<string> } | null>(null);
   if (detail && seen.current?.thread !== detail.id) seen.current = { thread: detail.id, keys: new Set(rows.map((r) => r.key)) };
@@ -241,16 +286,17 @@ export function ChatView({ employee }: { employee: Employee }) {
       target?.kind === 'thread'
         ? await act(() => api<Task>('POST', `/api/threads/${target.id}/messages`, { text }))
         : await act(() => api<Task>('POST', `/api/employees/${employee.id}/threads`, { text, resumeSessionId: target?.kind === 'native' ? target.sessionId : undefined }));
-    if (task && target?.kind !== 'thread') openChat(employee.id, { kind: 'thread', id: task.thread_id });
+    if (task && target?.kind !== 'thread') startChat(employee.id, target ?? { kind: 'new' }, task);
     return !!task;
   };
 
+  const activity = running && activityOf(events, running.id, employee.id);
   const status: { icon?: IconName; text: string } | null = question
     ? { icon: 'question', text: t.chat.waitingAnswer }
     : waiting.length
       ? { icon: 'lock', text: t.chat.waitingPermission }
-      : running
-        ? { icon: ACTIVITY_ICON[employee.activity], text: `${t.activity[employee.activity]}…` }
+      : activity
+        ? { icon: ACTIVITY_ICON[activity], text: `${t.activity[activity]}…` }
         : queued?.status === 'scheduled'
           ? { icon: queued.repeat_every ? 'repeat' : 'calendar', text: queued.repeat_every ? t.chat.seriesNext(everyLabel(queued.repeat_every), when(queued.run_at!)) : t.chat.scheduled(when(queued.run_at!)) }
           : queued?.status === 'pending_approval'
@@ -261,36 +307,23 @@ export function ChatView({ employee }: { employee: Employee }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-800">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="truncate text-sm font-medium">{target?.kind === 'thread' ? (detail?.title ?? '…') : target?.kind === 'native' ? `↪ ${target.title}` : t.chat.newChat}</span>
-            {series && (
-              <Chip tone={series.status === 'paused' ? 'amber' : 'violet'} icon={series.status === 'paused' ? 'pause' : 'repeat'}>
-                {everyLabel(series.repeat_every!)}
-              </Chip>
-            )}
-          </div>
-          {target?.kind === 'thread' && (
-            <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-              <span>
-                {t.chat.turns(tasks.length)} · {money(cost)}
-              </span>
-              {tasks.at(-1)?.worktree && <Icon name="branch" className="h-3 w-3" />}
-            </div>
+      {target?.kind === 'thread' && (
+        <div className="flex min-h-9 items-center gap-2 text-xs text-zinc-500">
+          <span>
+            {t.chat.turns(tasks.length)} · {money(cost)}
+          </span>
+          {tasks.at(-1)?.worktree && <Icon name="branch" className="h-3 w-3" />}
+          {series && (
+            <Chip tone={series.status === 'paused' ? 'amber' : 'violet'} icon={series.status === 'paused' ? 'pause' : 'repeat'}>
+              {everyLabel(series.repeat_every!)}
+            </Chip>
           )}
+          <span className="flex-1" />
+          {series && <RunNowButton task={series} compact />}
+          {series && <PauseButton task={series} compact />}
+          {lastRun && <Button variant="ghost" size="icon" icon="play" title={t.chat.watchLast} onClick={() => startReplay(lastRun.id)} />}
         </div>
-        {series && <RunNowButton task={series} compact />}
-        {series && <PauseButton task={series} compact />}
-        {target?.kind === 'thread' && lastRun && (
-          <Button variant="ghost" size="icon" icon="play" title={t.chat.watchLast} onClick={() => startReplay(lastRun.id)} />
-        )}
-        {target?.kind !== 'new' && (
-          <Button variant="ghost" size="sm" icon="plus" onClick={() => openChat(employee.id, { kind: 'new' })}>
-            {t.chat.new}
-          </Button>
-        )}
-      </div>
+      )}
 
       <div className="relative min-h-0 flex-1">
         <ScrollDay key={threadId} scroller={scroller} autoScrollUntil={autoScrollUntil} />
@@ -361,10 +394,10 @@ export function ChatView({ employee }: { employee: Employee }) {
       </div>
 
       <Composer
-        key={employee.id}
         employeeId={employee.id}
         workspace={employee.kind === 'intern'}
-        draftKey={employee.id}
+        draftKey={`${employee.id}:${target ? chatKey(target) : 'new'}`}
+        autoFocus={target?.kind === 'new'}
         busy={!!running && !question}
         disabled={!!queued && queued.status !== 'scheduled' && !running}
         onSend={send}
@@ -567,9 +600,6 @@ function RowView({ row: r }: { row: Row }) {
   }
 }
 
-// Rascunho por funcionário: trocar de aba ou de pessoa não perde o que estava escrito.
-const drafts = new Map<number, string>();
-
 // Anexo viaja no texto como uma linha `📎 <caminho>`: o funcionário lê o arquivo com Read e a conversa mostra a miniatura.
 const ATTACHMENT = /^📎 (\/\S+)$/;
 const IMAGE = /\.(png|jpe?g|gif|webp)$/i;
@@ -606,14 +636,12 @@ function UserText({ text }: { text: string }) {
   );
 }
 
-function Composer(p: { employeeId: number; workspace: boolean; draftKey: number; busy: boolean; disabled: boolean; placeholder: string; onSend: (text: string) => Promise<boolean>; onStop?: () => void }) {
+function Composer(p: { employeeId: number; workspace: boolean; draftKey: string; autoFocus: boolean; busy: boolean; disabled: boolean; placeholder: string; onSend: (text: string) => Promise<boolean>; onStop?: () => void }) {
   const t = useT();
-  const [text, setTextState] = useState(() => drafts.get(p.draftKey) ?? '');
-  const setText = (v: string) => {
-    drafts.set(p.draftKey, v);
-    setTextState(v);
-  };
-  const [files, setFiles] = useState<string[]>([]);
+  // No store: trocar de aba ou de pessoa não perde o que estava escrito, nem um anexo que terminou de subir depois.
+  const { text, files } = useOffice((s) => s.drafts[p.draftKey] ?? NO_DRAFT);
+  const setText = (text: string) => setDraft(p.draftKey, (d) => ({ ...d, text }));
+  const setFiles = (fn: (files: string[]) => string[]) => setDraft(p.draftKey, (d) => ({ ...d, files: fn(d.files) }));
   const [uploading, setUploading] = useState(0);
   const picker = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -638,8 +666,7 @@ function Composer(p: { employeeId: number; workspace: boolean; draftKey: number;
     setSending(true);
     const message = [text.trim(), ...files.map((f) => `📎 ${f}`)].filter(Boolean).join('\n');
     if (await p.onSend(message)) {
-      setText('');
-      setFiles([]);
+      setDraft(p.draftKey, () => NO_DRAFT);
     }
     setSending(false);
   };
@@ -671,6 +698,7 @@ function Composer(p: { employeeId: number; workspace: boolean; draftKey: number;
         <MentionMenu m={mentions} workspace={p.workspace} />
         <textarea
           ref={input}
+          autoFocus={p.autoFocus}
           rows={Math.min(6, Math.max(1, text.split('\n').length))}
           value={text}
           disabled={p.disabled}
