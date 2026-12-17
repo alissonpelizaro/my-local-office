@@ -221,7 +221,9 @@ fn up(port: u16) -> bool {
 
 fn open_external(url: &Url) {
     if matches!(url.scheme(), "http" | "https" | "mailto") {
-        let _ = Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(url.as_str()).spawn();
+        let mut cmd = Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" });
+        host_env(&mut cmd);
+        let _ = cmd.arg(url.as_str()).spawn();
     }
 }
 
@@ -301,7 +303,8 @@ fn login_env() -> Vec<(String, String)> {
 
 // The AppImage's AppRun points PATH, LD_LIBRARY_PATH, GTK_*, PYTHONHOME... into the bundle. Inherited by the login
 // shell and the server, they break host programs: uutils' `env` loads the bundled, older libsystemd and fails, so
-// login_env comes back empty and the server can't find `claude` in ~/.local/bin.
+// login_env comes back empty and the server can't find `claude` in ~/.local/bin. xdg-open can't read the default
+// browser either and falls back to the first one that starts.
 fn host_env(cmd: &mut Command) {
     let Some(appdir) = env::var("APPDIR").ok().filter(|d| !d.is_empty()) else {
         return;

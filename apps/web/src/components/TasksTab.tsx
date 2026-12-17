@@ -6,6 +6,7 @@ import { EventLog } from './EventLog';
 import { Icon } from './icons';
 import { Markdown } from './Markdown';
 import { editable, NewTaskForm } from './NewTaskForm';
+import { ResizeHandle, useNarrow, usePanelWidth } from './PanelResize';
 import { nextScheduleHint, TaskRow } from './TaskRow';
 import { Button, Chip, ConfirmButton, cx, Empty, Input, Modal, Rich, Segmented, Select, Spinner, StatusIcon } from './ui';
 
@@ -24,6 +25,8 @@ export function TasksTab() {
   const selected = useOffice((s) => s.selectedTaskId);
   const selectedCreatedAt = useOffice((s) => s.selectedTaskCreatedAt);
   const viewPref = useOffice((s) => s.taskView);
+  const isNarrow = useNarrow();
+  const width = usePanelWidth();
   const [q, setQ] = useState('');
   const [who, setWho] = useState<number | ''>('');
   // Sem pedido explícito, abre onde há algo acontecendo.
@@ -47,7 +50,8 @@ export function TasksTab() {
 
   return (
     <div className="flex h-full flex-col lg:flex-row">
-      <div className="min-w-0 flex-1 overflow-y-auto">
+      {/* Com o painel aberto, a margem tira a barra de rolagem da lista de baixo da alça de redimensionar. */}
+      <div className={cx('min-w-0 flex-1 overflow-y-auto', selected != null && 'lg:mr-2')}>
         <div className="mx-auto max-w-3xl p-4 sm:p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -65,9 +69,9 @@ export function TasksTab() {
               onChange={setView}
               options={VIEWS.map((v) => ({ value: v.id, label: t.tasks.views[v.id], count: v.id === 'history' ? undefined : counts[v.id] }))}
             />
-            <div className="ml-auto flex w-full gap-2 sm:w-auto">
+            <div className="ml-auto flex w-full min-w-0 gap-2 sm:w-auto">
               {people.length > 1 && (
-                <Select value={who} onChange={(e) => setWho(e.target.value ? Number(e.target.value) : '')} className="w-auto min-w-0 flex-1 sm:w-44 sm:flex-none">
+                <Select value={who} onChange={(e) => setWho(e.target.value ? Number(e.target.value) : '')} className="w-auto min-w-0 flex-1 sm:w-44 sm:flex-initial">
                   <option value="">{t.tasks.everyone}</option>
                   {people.map((e) => (
                     <option key={e.id} value={e.id}>
@@ -76,7 +80,7 @@ export function TasksTab() {
                   ))}
                 </Select>
               )}
-              <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+              <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-initial">
                 <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
                 <Input placeholder={t.common.search} value={q} onChange={(e) => setQ(e.target.value)} className="pl-8" />
               </div>
@@ -98,8 +102,14 @@ export function TasksTab() {
       </div>
 
       {selected != null && (
-        <aside className="w-full shrink-0 animate-slide-in overflow-y-auto border-t border-zinc-200 bg-white lg:w-[480px] lg:border-t-0 lg:border-l dark:border-zinc-800 dark:bg-zinc-950">
-          <TaskDetail key={`${selected}/${selectedCreatedAt}`} taskId={selected} createdAt={selectedCreatedAt} />
+        <aside
+          style={isNarrow ? undefined : { width }}
+          className="relative flex min-h-0 w-full shrink-0 animate-slide-in flex-col border-t border-zinc-200 bg-white lg:border-t-0 lg:border-l dark:border-zinc-800 dark:bg-zinc-950"
+        >
+          {!isNarrow && <ResizeHandle />}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <TaskDetail key={`${selected}/${selectedCreatedAt}`} taskId={selected} createdAt={selectedCreatedAt} />
+          </div>
         </aside>
       )}
     </div>

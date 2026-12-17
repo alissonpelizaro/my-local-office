@@ -21,6 +21,7 @@ export type UpdateInfo = {
   latest: string | null;
   releaseUrl: string | null;
   checkedAt: string | null;
+  checkError: string | null; // why the last check failed; null when it worked
   canUpdate: boolean; // instalado pelo install.sh (MLO_HOME): app .app/AppImage ou serviço headless
   updating: boolean;
   error: string | null;
@@ -31,6 +32,7 @@ const info: UpdateInfo = {
   latest: null,
   releaseUrl: null,
   checkedAt: null,
+  checkError: null,
   canUpdate: !!process.env.MLO_HOME && fs.existsSync(VERSION_FILE) && fs.existsSync(INSTALLER) && ['darwin', 'linux'].includes(process.platform),
   updating: false,
   error: null,
@@ -54,12 +56,17 @@ export async function checkUpdate() {
     });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const rel = (await r.json()) as { tag_name: string; html_url: string };
-    const changed = info.latest !== rel.tag_name.replace(/^v/, '');
-    Object.assign(info, { latest: rel.tag_name.replace(/^v/, ''), releaseUrl: rel.html_url, checkedAt: new Date().toISOString() });
+    const changed = info.latest !== rel.tag_name.replace(/^v/, '') || !!info.checkError;
+    Object.assign(info, { latest: rel.tag_name.replace(/^v/, ''), releaseUrl: rel.html_url, checkedAt: new Date().toISOString(), checkError: null });
     if (changed) publish('state.changed');
   } catch (e) {
-    info.checkedAt = new Date().toISOString();
-    console.warn(`update check: ${(e as Error).message}`);
+    // fetch only says "fetch failed": the reason (DNS, certificate, refused) is in the cause.
+    const { message, cause } = e as Error & { cause?: { code?: string; message?: string } };
+    const error = [message, cause?.code ?? cause?.message].filter(Boolean).join(': ');
+    const changed = info.checkError !== error;
+    Object.assign(info, { checkedAt: new Date().toISOString(), checkError: error });
+    console.warn(`update check: ${error}`);
+    if (changed) publish('state.changed');
   }
   return updateInfo();
 }

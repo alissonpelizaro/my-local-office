@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { countTokens, proxyMessages } from './bridge.js';
 import { eventsAfter, eventsOfTask, publish, subscribe } from './bus.ts';
+import { trustSystemCerts } from './certs.ts';
 import * as chat from './chat.ts';
 import { access, createToken, isLocal, deleteToken, listTokens, sessionCookie, startTunnel, stopTunnel, tunnelInfo } from './access.ts';
 import { HOST, PORT } from './config.ts';
@@ -229,6 +230,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+trustSystemCerts(); // before the first fetch
 server.listen(PORT, HOST, () => console.log(`my-local-office v${updateInfo().version} on http://${HOST}:${PORT}`));
 
 startNotifications();

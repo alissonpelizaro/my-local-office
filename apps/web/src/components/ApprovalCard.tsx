@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { act, api, openChat, tr, useOffice, useT } from '../store';
 import type { Approval, Question, QuestionPayload, ToolPayload } from '../types';
 import { Icon, type IconName } from './icons';
+import { InlineMarkdown, Markdown } from './Markdown';
 import { Button, Chip, cx, Input, Rich } from './ui';
 
 type Body = { decision: string; text?: string; answers?: Record<string, string> };
@@ -222,7 +223,9 @@ export function QuestionCard({ id, who, payload, onOpen }: { id: number; who: st
                   {q.header}
                 </Chip>
               )}
-              <p className="font-medium whitespace-pre-wrap">{q.question}</p>
+              <div className="leading-relaxed [overflow-wrap:anywhere]">
+                <Markdown text={q.question} />
+              </div>
               {(q.options ?? []).map((o) => {
                 const on = chosen.includes(o.label);
                 return (
@@ -247,8 +250,14 @@ export function QuestionCard({ id, who, payload, onOpen }: { id: number; who: st
                       {on && <Icon name="check" className="h-3 w-3 animate-pop" />}
                     </span>
                     <span>
-                      <span className="block font-medium">{o.label}</span>
-                      {o.description && <span className="mt-0.5 block text-xs text-zinc-600 dark:text-zinc-400">{o.description}</span>}
+                      <span className="block font-medium">
+                        <InlineMarkdown text={o.label} noLinks />
+                      </span>
+                      {o.description && (
+                        <span className="mt-0.5 block text-xs text-zinc-600 dark:text-zinc-400">
+                          <InlineMarkdown text={o.description} noLinks />
+                        </span>
+                      )}
                     </span>
                   </button>
                 );

@@ -33,6 +33,15 @@ export function OfficeCanvas({ onBoss }: { onBoss: () => void }) {
       scene,
     });
     let asleep = false;
+    // Redimensionar o canvas apaga o que estava desenhado, e o Phaser só desenha de novo no próximo quadro: entre os dois
+    // o navegador pintava o canvas vazio (o escritório piscava ao arrastar o painel). Desenha já, no mesmo quadro.
+    // Dormindo não faz nada: o tamanho é acertado ao acordar (o painel pode ter mudado em outra aba).
+    const resize = () => {
+      if (asleep) return;
+      game.scale.getParentBounds(); // o refresh() usa a última medida do contêiner, não a atual
+      game.scale.refresh();
+      if (game.isRunning) game.step(performance.now(), 0);
+    };
     const push = (s = useOffice.getState()) => {
       scene.setDark(s.dark);
       scene.setData(s.state, s.selectedEmployeeId, s.lang);
@@ -40,7 +49,10 @@ export function OfficeCanvas({ onBoss }: { onBoss: () => void }) {
       if (asleep === (s.tab === 'office')) {
         asleep = !asleep;
         if (asleep) game.loop.sleep();
-        else game.loop.wake();
+        else {
+          game.loop.wake();
+          resize();
+        }
       }
     };
     push();
@@ -48,12 +60,7 @@ export function OfficeCanvas({ onBoss }: { onBoss: () => void }) {
     const off = onOfficeEvent((e, replay) => scene.handle(e, replay));
     officeView.fit = () => scene.fitView(true);
     // Faixas que aparecem e somem (sem conexão, atualizando) mudam a altura do contêiner sem resize da janela.
-    // Redimensionar o canvas apaga o que estava desenhado, e o Phaser só desenha de novo no próximo quadro: entre os dois
-    // o navegador pintava o canvas vazio (o escritório piscava ao arrastar o painel). Desenha já, no mesmo quadro.
-    const ro = new ResizeObserver(() => {
-      game.scale.refresh();
-      if (!asleep && game.isRunning) game.step(performance.now(), 0);
-    });
+    const ro = new ResizeObserver(resize);
     ro.observe(host.current!);
     return () => {
       ro.disconnect();

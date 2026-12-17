@@ -36,7 +36,10 @@ const TOOLS = [
     description: 'Asks the boss (the user) a question and waits for the answer. Use it for decisions that are not yours to make.',
     inputSchema: {
       type: 'object',
-      properties: { question: str('Question'), options: { type: 'array', items: { type: 'string' }, description: 'Suggested options (optional)' } },
+      properties: {
+        question: str('Question. Markdown is rendered: put context in short paragraphs or a list and end with the question itself'),
+        options: { type: 'array', items: { type: 'string' }, description: 'Suggested options (optional), each a short answer' },
+      },
       required: ['question'],
     },
   },

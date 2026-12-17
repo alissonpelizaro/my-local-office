@@ -1,5 +1,6 @@
 import {
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -445,7 +446,7 @@ export function Saved({ at }: { at: number }) {
 
 // ---------- diálogos (dialog nativo: foco preso, Esc e camada de topo de graça) ----------
 
-export function Modal({ open, onClose, children, className, kind = 'modal' }: { open: boolean; onClose: () => void; children: ReactNode; className?: string; kind?: 'modal' | 'top' | 'drawer' }) {
+export function Modal({ open, onClose, children, className, style, kind = 'modal' }: { open: boolean; onClose: () => void; children: ReactNode; className?: string; style?: CSSProperties; kind?: 'modal' | 'top' | 'drawer' }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
@@ -482,6 +483,7 @@ export function Modal({ open, onClose, children, className, kind = 'modal' }: { 
     <dialog
       ref={ref}
       className={cx(kind === 'drawer' ? 'drawer' : kind === 'top' ? 'modal top' : 'modal', className)}
+      style={style}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
