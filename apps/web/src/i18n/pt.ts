@@ -145,7 +145,6 @@ export const pt: Dict = {
     emptyHistoryText: 'Tarefas concluídas, canceladas ou com falha aparecem aqui.',
     emptyActive: 'Tudo tranquilo',
     emptyActiveText: 'Nenhuma tarefa ativa. Crie uma e acompanhe pelo escritório.',
-    notInList: 'Tarefa fora da lista recente.',
     from: (name) => `de ${name}`,
     viaComms: 'via Comunicação',
     byYou: 'por você',
@@ -347,6 +346,7 @@ export const pt: Dict = {
   },
   log: { empty: 'Sem atividade ainda.' },
   inbox: {
+    noLongerPending: 'Este pedido não está mais pendente.',
     needsYou: (who) => `${who} precisa de você`,
     title: 'Pedidos',
     emptyTitle: 'Nada aguardando',
