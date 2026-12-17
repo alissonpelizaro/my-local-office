@@ -254,6 +254,8 @@ export const en = {
     awaitingDelegation: 'awaiting delegation approval…',
     queued: 'queued…',
     newChat: 'New conversation',
+    today: 'Today',
+    yesterday: 'Yesterday',
     turns: (n: number) => plural(n, '1 turn', '# turns'),
     watchLast: 'Watch the last turn in the office',
     new: 'New',

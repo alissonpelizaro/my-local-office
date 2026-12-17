@@ -32,6 +32,14 @@ export const money = (v: number) => `US$ ${v.toFixed(v < 1 ? 3 : 2)}`;
 export const time = (ts: string) => new Date(ts).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 export const clock = (ts: string | number) => new Date(ts).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' });
 export const shortDate = (ts: string | number, opts: Intl.DateTimeFormatOptions) => new Date(ts).toLocaleDateString(loc(), opts).replace('.', '');
+// "Today", "Yesterday" ou dd-mm-yyyy, no fuso local.
+export function dayLabel(ts: string) {
+  const d = new Date(ts);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return tr().chat.today;
+  if (d.toDateString() === new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString()) return tr().chat.yesterday;
+  return [String(d.getDate()).padStart(2, '0'), String(d.getMonth() + 1).padStart(2, '0'), d.getFullYear()].join('-');
+}
 export const truncate = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 // Reduz markdown a texto corrido: tira a sintaxe e mantém o conteúdo (para os balões do escritório).
