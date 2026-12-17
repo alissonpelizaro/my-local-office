@@ -145,7 +145,6 @@ export const en = {
     emptyHistoryText: 'Finished, cancelled or failed tasks show up here.',
     emptyActive: 'All quiet',
     emptyActiveText: 'No active tasks. Create one and follow it in the office.',
-    notInList: 'This task is outside the recent list.',
     from: (name: string) => `from ${name}`,
     viaComms: 'via Communications',
     byYou: 'by you',
@@ -345,6 +344,7 @@ export const en = {
   },
   log: { empty: 'No activity yet.' },
   inbox: {
+    noLongerPending: 'This request is no longer pending.',
     needsYou: (who: string) => `${who} needs you`,
     title: 'Requests',
     emptyTitle: 'Nothing waiting',

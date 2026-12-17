@@ -1,16 +1,27 @@
+import { useEffect, useRef } from 'react';
 import { setInbox, useOffice, useT } from '../store';
 import { ApprovalCard } from './ApprovalCard';
 import { Icon } from './icons';
 import { ResizeHandle, useNarrow, usePanelWidth } from './PanelResize';
-import { Button, Empty, Modal } from './ui';
+import { Button, cx, Empty, Modal } from './ui';
 
 // Gaveta lateral com todos os pedidos aguardando o chefe, de qualquer funcionário.
 export function InboxDrawer() {
   const t = useT();
   const open = useOffice((s) => s.inbox);
+  const selected = useOffice((s) => s.inboxApprovalId);
   const isNarrow = useNarrow();
   const width = usePanelWidth();
   const approvals = useOffice((s) => s.state.approvals);
+  const target = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open || selected == null) return;
+    const frame = requestAnimationFrame(() => {
+      target.current?.scrollIntoView({ block: 'nearest' });
+      target.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, selected]);
 
   return (
     <Modal open={open} onClose={() => setInbox(false)} kind="drawer" style={isNarrow ? undefined : { width }}>
@@ -29,7 +40,11 @@ export function InboxDrawer() {
           ) : (
             <div className="grid gap-3">
               {approvals.map((a) => (
-                <div key={a.id} className="animate-rise">
+                <div key={a.id}
+                  ref={a.id === selected ? target : undefined}
+                  tabIndex={a.id === selected ? -1 : undefined}
+                  className={cx('animate-rise', a.id === selected && 'rounded-xl ring-2 ring-blue-600 ring-offset-2 dark:ring-blue-400 dark:ring-offset-zinc-950')}
+                >
                   <ApprovalCard approval={a} />
                 </div>
               ))}

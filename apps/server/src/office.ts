@@ -681,6 +681,13 @@ export function releaseScheduled() {
 }
 
 // Pausa a série segurando a execução agendada; ao retomar, horários que passaram são pulados.
+export function readTask(id: number, createdAt: string | null = null) {
+  const task = get<Task>('SELECT * FROM tasks WHERE id = ?', id);
+  // SQLite can reuse a deleted task's ID while its notification is still visible.
+  if (!task || (createdAt != null && createdAt !== String(Date.parse(task.created_at)))) throw new HttpError(404, msg().taskUnavailable);
+  return task;
+}
+
 export function pauseTask(id: number, paused: boolean) {
   const t = get<Task>('SELECT * FROM tasks WHERE id = ?', id);
   if (!t?.repeat_every || t.status !== (paused ? 'scheduled' : 'paused')) throw new HttpError(409, paused ? msg().cannotPause : msg().notPaused);
