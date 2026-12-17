@@ -28,6 +28,7 @@ export const pt: Dict = {
     native: 'nativo',
     intern: 'Estagiário',
     loadStateFailed: (e) => `Falha ao carregar o escritório: ${e}`,
+    resizeHint: 'Arraste para redimensionar · clique duplo para restaurar',
   },
   app: {
     tabs: { office: 'Escritório', tasks: 'Tarefas', costs: 'Custos', config: 'Configuração' },
@@ -110,7 +111,6 @@ export const pt: Dict = {
   office: {
     show: 'Mostrar escritório',
     center: 'Centralizar',
-    resizeHint: 'Arraste para redimensionar · clique duplo para restaurar',
     centerHint: 'Arrastar move · roda do mouse dá zoom',
     collapse: 'Recolher',
     collapseHint: 'Recolher o escritório (alivia o celular)',
