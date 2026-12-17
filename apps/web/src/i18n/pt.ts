@@ -606,6 +606,7 @@ export const pt: Dict = {
     title: 'My Local Office',
     version: (v) => `Versão ${v}`,
     upToDate: 'Você está na versão mais recente.',
+    checkFailed: 'Não foi possível verificar se há atualizações.',
     available: (v) => `A versão ${v} está disponível.`,
     check: 'Procurar atualizações',
     lastChecked: (when) => `Última verificação ${when}`,

@@ -607,6 +607,7 @@ export const en = {
     title: 'My Local Office',
     version: (v: string) => `Version ${v}`,
     upToDate: 'You are on the latest version.',
+    checkFailed: 'Could not check for updates.',
     available: (v: string) => `Version ${v} is available.`,
     check: 'Check for updates',
     lastChecked: (when: string) => `Last checked ${when}`,

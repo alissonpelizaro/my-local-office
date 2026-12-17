@@ -34,6 +34,7 @@ Before opening a PR, run what CI runs: `pnpm typecheck && pnpm test && pnpm buil
 | `apps/server/src/mcp.ts` | Minimal `office` MCP server (`directory`, `ask_colleague`, `delegate_task`, `ask_boss`, `approve`) |
 | `apps/server/src/policy.ts` | What needs the boss's permission (external / destructive actions, read-only commands, allow rules) |
 | `apps/server/src/access.ts` | Remote access: tokens, cookies, origin checks, tunnels |
+| `apps/server/src/certs.ts` | Trusts the system CAs on top of Node's bundled ones (networks that inspect HTTPS) |
 | `apps/server/src/bridge.js` | Anthropic Messages ↔ OpenAI Chat Completions bridge for OpenAI-compatible providers |
 | `apps/server/src/folders.ts` | Folder picking for hiring: native system dialog (local only) or directory listing |
 | `apps/server/src/db.ts` | SQLite schema, additive migrations, row types, `all`/`get`/`run` helpers |
